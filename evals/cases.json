@@ -27,5 +27,19 @@
   {"ecosystem": "npm", "name": "left-pad", "version": "1.3.0", "expect": [], "group": "held_out"},
   {"ecosystem": "npm", "name": "ms", "version": "2.1.3", "expect": [], "group": "held_out"},
   {"ecosystem": "npm", "name": "inherits", "version": "2.0.4", "expect": [], "group": "held_out"},
-  {"ecosystem": "pypi", "name": "toml", "version": "0.10.2", "expect": [], "group": "held_out"}
+  {"ecosystem": "pypi", "name": "toml", "version": "0.10.2", "expect": [], "group": "held_out"},
+  {"ecosystem": "npm", "name": "unzipper", "version": "0.12.4", "expect": ["path_traversal"], "advisory": "CVE-2026-59972", "group": "after_cutoff"},
+  {"ecosystem": "npm", "name": "promzard", "version": "4.0.0", "expect": ["code_injection"], "advisory": "CVE-2026-127109", "group": "after_cutoff"},
+  {"ecosystem": "npm", "name": "@saulx/utils", "version": "6.7.2", "expect": ["prototype_pollution"], "advisory": "CVE-2026-113777", "group": "after_cutoff"},
+  {"ecosystem": "npm", "name": "cross-spawn", "version": "7.0.6", "expect": ["command_injection"], "advisory": "CVE-2026-137199", "group": "after_cutoff"},
+  {"ecosystem": "npm", "name": "@tinyhttp/send", "version": "2.2.5", "expect": ["path_traversal"], "advisory": "CVE-2026-85722", "group": "after_cutoff"},
+  {"ecosystem": "npm", "name": "code-review-mcp-server", "version": "1.5.1", "expect": ["command_injection"], "advisory": "CVE-2026-68934", "group": "after_cutoff"},
+  {"ecosystem": "npm", "name": "storyblok-backup", "version": "0.7.0", "expect": ["path_traversal"], "advisory": "CVE-2026-115565", "group": "after_cutoff"},
+  {"ecosystem": "pypi", "name": "semver", "version": "3.1.2", "expect": ["regex_denial_of_service"], "advisory": "CVE-2026-140095", "group": "after_cutoff"},
+  {"ecosystem": "pypi", "name": "mail-parser", "version": "4.5.0", "expect": ["path_traversal"], "advisory": "CVE-2026-129296", "group": "after_cutoff"},
+  {"ecosystem": "pypi", "name": "morgan", "version": "0.14.4", "expect": ["path_traversal"], "advisory": "CVE-2026-77284", "group": "after_cutoff"},
+  {"ecosystem": "pypi", "name": "mcp-shell-server", "version": "1.1.1", "expect": ["command_injection"], "advisory": "CVE-2026-85735", "group": "after_cutoff"},
+  {"ecosystem": "pypi", "name": "termux-sync", "version": "1.2.3", "expect": ["path_traversal"], "advisory": "CVE-2026-86046", "group": "after_cutoff"},
+  {"ecosystem": "pypi", "name": "lxml-html-clean", "version": "0.4.6", "expect": ["cross_site_scripting"], "advisory": "CVE-2026-141555", "group": "after_cutoff"},
+  {"ecosystem": "pypi", "name": "eml-parser", "version": "3.0.3", "expect": ["regex_denial_of_service"], "advisory": "CVE-2026-129307", "group": "after_cutoff"}
 ]
