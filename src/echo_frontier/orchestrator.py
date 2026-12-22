@@ -8,9 +8,10 @@ from pathlib import Path
 from .acquisition import adapter_for
 from .acquisition.http import RegistryClient
 from .config import Limits
-from .extraction import extract
+from .extraction import build_inventory, extract
 from .models.package import DownloadedArtifact, PackageRef
-from .models.source import ExtractedPackage
+from .models.source import ExtractedPackage, PreparedSource
+from .source_analysis import prepare
 
 
 @contextmanager
@@ -26,3 +27,11 @@ def open_package(
             ref, Path(workspace) / "artifact"
         )
         yield artifact, extract(artifact, Path(workspace) / "source", limits)
+
+
+def load_source(
+    ref: PackageRef, limits: Limits, client: RegistryClient | None = None
+) -> tuple[DownloadedArtifact, PreparedSource]:
+    """Download a version and choose what to analyse. Leaves nothing on disk."""
+    with open_package(ref, limits, client) as (artifact, extracted):
+        return artifact, prepare(build_inventory(extracted, limits), limits)
