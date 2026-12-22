@@ -33,7 +33,7 @@ def make_report(*findings):
             url="https://registry.npmjs.org/a.tgz",
             size_bytes=1,
             sha256="a" * 64,
-            registry_digest_verified=True,
+            registry_digest_algorithm="sha512",
             downloaded_at=datetime.now(UTC),
             path=Path("/tmp/a.tgz"),
         ),

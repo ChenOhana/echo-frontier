@@ -83,7 +83,9 @@ class DownloadedArtifact(FrozenModel):
     url: str
     size_bytes: int = Field(ge=0)
     sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
-    registry_digest_verified: bool
+    # Algorithm of the registry's own hash that the download matched. None if it
+    # published none, so a reader can tell "matched sha1" from "matched sha512".
+    registry_digest_algorithm: str | None
     downloaded_at: datetime
     # A local temporary path: useful to the next stage, meaningless in a report.
     path: Path = Field(exclude=True)

@@ -70,7 +70,7 @@ def test_local_path_is_not_serialised():
         url="https://files.pythonhosted.org/idna-3.10.tar.gz",
         size_bytes=10,
         sha256="a" * 64,
-        registry_digest_verified=True,
+        registry_digest_algorithm="sha512",
         downloaded_at=datetime.now(UTC),
         path=Path("/tmp/secret-location/idna.tar.gz"),
     )
