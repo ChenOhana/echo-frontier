@@ -2,6 +2,7 @@
 
 from echo_frontier.models.finding import FindingEvidence, VulnerabilityCandidate
 from echo_frontier.models.package import PackageRef
+from echo_frontier.models.source import SourceFile, SourceInventory
 
 
 def make_ref(**overrides):
@@ -35,3 +36,16 @@ def make_candidate(**overrides):
         evidence=(make_evidence(),),
     )
     return VulnerabilityCandidate(**(values | overrides))
+
+
+def make_inventory(files, **overrides):
+    sources = tuple(
+        SourceFile(path=path, language="javascript", text=text, sha256="a" * 64)
+        for path, text in files.items()
+    )
+    return SourceInventory(ref=make_ref(**overrides), files=sources)
+
+
+def cite(role, path, line, quote, end=None):
+    lines = dict(start=line, end=end or line)
+    return make_evidence(role=role, path=path, lines=lines, cited_start=line, quote=quote)
