@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Echo Frontier progress</title>
+<meta name="claude:search" content="Progress page for the Echo Frontier prototype, a tool that flags candidate vulnerabilities in npm and PyPI packages. Shows ten build phases, which are built, which is next, what each contains and how it is demonstrated, plus the scan pipeline. A minimal white and teal roadmap or status tracker.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Libre+Caslon+Text&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d1416);--ink:light-dark(#14161a,#e9eeee);--soft:light-dark(#5a6166,#9fabad);--rule:light-dark(#d5d9da,#2b3639);--teal:light-dark(#0b5d63,#6cc5cb);--on:light-dark(#fff,#0d1416);--empty:light-dark(#edf0f0,#1a2427)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+main,footer{max-width:1120px;margin:auto;padding:0 max(5vw,16px)}
+h1,h2,h3{font-family:"Libre Caslon Text",Georgia,serif;font-weight:400;line-height:1.15;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,5.4vw,52px);line-height:1.05;max-width:17ch}
+h2{font-size:clamp(24px,3vw,32px)}
+h3{font-size:21px}
+p{margin:0;max-width:66ch}
+ol,ul{list-style:none;margin:0;padding:0}
+section{padding-block:clamp(36px,5vw,64px)}
+section+section{border-top:1px solid var(--rule)}
+.lead{color:var(--soft);margin-top:18px}
+#track{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;margin-top:clamp(28px,4vw,44px)}
+#track a{display:flex;flex-direction:column;justify-content:space-between;height:clamp(120px,17vw,184px);padding:12px;background:var(--empty);color:var(--soft);text-decoration:none;font-size:13px;line-height:1.3}
+#track b{font:400 clamp(24px,3vw,36px)/1 "Libre Caslon Text",Georgia,serif}
+#track .built a{background:var(--teal);color:var(--on)}
+#track .next a{background:none;box-shadow:inset 0 0 0 2px var(--teal);color:var(--ink)}
+a:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin-top:28px}
+.facts b{display:block;font:400 clamp(24px,3.4vw,34px)/1.2 "Libre Caslon Text",Georgia,serif;color:var(--teal)}
+.facts span{font-size:14px;color:var(--soft)}
+#phases{margin-top:20px}
+#phases li.phase{display:grid;grid-template-columns:64px minmax(0,5fr) minmax(0,6fr);gap:8px 24px;padding-block:28px;border-top:1px solid var(--rule);scroll-margin-top:12px}
+.phase>b{font:400 40px/1 "Libre Caslon Text",Georgia,serif;color:var(--soft)}
+.phase.built>b,.phase.next>b{color:var(--teal)}
+.state{display:inline-block;margin-top:12px;font-size:14px;font-weight:600;color:var(--soft)}
+.built .state,.next .state{color:var(--teal)}
+.phase p{color:var(--soft);margin-top:8px}
+.phase ul li{padding-block:5px;padding-left:18px;position:relative}
+.phase ul li::before{content:"";position:absolute;left:0;top:14px;width:7px;height:7px;box-shadow:inset 0 0 0 1.5px var(--soft)}
+.phase.built ul li::before{background:var(--teal);box-shadow:none}
+.phase .proof{font-size:14px;margin-top:12px}
+#flow{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;margin-top:28px}
+#flow li{border-top:4px solid var(--rule);padding:12px 8px 0 0;font-size:14px;line-height:1.4;color:var(--soft)}
+#flow li.ai{border-color:var(--teal)}
+#flow strong{display:block;color:var(--ink);font-size:15px}
+footer{padding-block:24px 48px;color:var(--soft);font-size:14px}
+@media(max-width:760px){
+#track{grid-template-columns:repeat(5,minmax(0,1fr))}
+#track a{height:92px;padding:9px}#track span{display:none}
+#phases li.phase{grid-template-columns:44px minmax(0,1fr)}.phase>b{font-size:30px}.phase>div:last-child{grid-column:2}
+#flow{grid-template-columns:1fr;gap:0}#flow li{border-top:0;border-left:4px solid var(--rule);padding:9px 0 9px 14px}
+}
+</style>
+</head>
+<body>
+<main>
+<section>
+<h1 id="headline"></h1>
+<p class="lead">Echo Frontier downloads one npm or PyPI package version, asks an AI model to flag possible vulnerabilities, checks the evidence, and ranks what is left for a human to review. It is built in ten phases, each approved before the next one starts.</p>
+<ol id="track"></ol>
+<div class="facts">
+<div><b id="count"></b><span>phases built</span></div>
+<div><b>91</b><span>tests passing</span></div>
+<div><b>3.11–3.14</b><span>Python versions tested</span></div>
+</div>
+</section>
+<section>
+<h2>What each phase contains</h2>
+<ol id="phases"></ol>
+</section>
+<section>
+<h2>How a scan will work</h2>
+<p class="lead">Only the two steps marked in colour call an AI model. Ordinary code decides whether evidence is real, how a finding scores and what a customer sees.</p>
+<ol id="flow"></ol>
+</section>
+</main>
+<footer>Updated 22 December 2026, after phase 1 and before approval of phase 2.</footer>
+<script>
+{
+// To update: change BUILT, the test count, the headline and the footer date.
+const BUILT = 2; // phases 0 to BUILT-1 are built; phase BUILT is next
+const HEADLINE = "The foundation is built. Package download is next.";
+const phases = [
+ ["Architecture","Agree on the design before writing code.",["Assignment requirements","Component boundaries and data flow","Checks against the live registries","Implementation plan"],"The architecture and plan documents"],
+ ["Foundation","Define the data that every component shares.",["Models for packages, source, findings, scores, advisories and reports","Settings and scan limits","Command-line skeleton","uv and pip support"],"Run the tests and the command-line help"],
+ ["Download and extraction","Fetch the exact version and open it safely, without running any of it.",["npm and PyPI downloads","SHA-256 and registry hash checks","Protection against malicious archives","Size and file-count limits"],"Download is-number and idna, and refuse hostile archives"],
+ ["Source preparation","Decide what the model reads, and record what it does not.",["Source file filtering","Secret redaction","Chunks with exact line numbers","Coverage report and inspect command"],"Inspect a package without calling a model"],
+ ["AI discovery","Ask the model for structured candidates, and treat package code as untrusted.",["OpenAI-compatible connection","Offline mock model","Discovery prompt and checked output","Synthetic demo package"],"Run the demo offline to see raw candidates"],
+ ["Evidence and review","Challenge every candidate before anyone relies on it.",["Quote and line checks against the real source","Rejection of invented references","Duplicate merging","Optional review by a different model"],"The demo catches a fabricated reference and a false positive"],
+ ["Scoring","Put the best-supported findings first.",["Severity, reachability and confidence, scored separately","Priority ranking","Watchlist for weak but serious candidates"],"The demo shows both queues with reasons"],
+ ["Advisories and reports","Explain the results without exposing the vulnerability.",["Customer advisory drafts","JSON and Markdown reports","Coverage and limitations"],"Open the generated report"],
+ ["Full scan","Connect everything and handle failures clearly.",["Pipeline orchestrator","Live scan command","Handling of incomplete scans","End-to-end tests"],"Scan a real package with a live model"],
+ ["Submission","Prove that someone else can run it.",["One-page product design","Agent setup file","AI tools note","Clean-machine test"],"Follow the setup file from an empty folder"]
+];
+const flow = [["Download","Exact version"],["Extract","Safely, never run"],["Prepare","Filter and chunk"],["Discover","AI model",1],["Validate","Check every quote"],["Review","Different AI model, optional",1],["Score","Rank or watchlist"],["Report","Local files only"]];
+const cls = i => i < BUILT ? "built" : i === BUILT ? "next" : "later";
+const state = i => i < BUILT ? "Built" : i === BUILT ? "Next, awaiting approval" : "Planned";
+const put = (id, html) => document.getElementById(id).innerHTML = html;
+put("headline", HEADLINE);
+put("count", `${BUILT} of ${phases.length}`);
+put("track", phases.map(([t], i) => `<li class="${cls(i)}"><a href="#phase-${i}" aria-label="Phase ${i}: ${t}. ${state(i)}"><b>${i}</b><span>${t}</span></a></li>`).join(""));
+put("phases", phases.map(([t, why, parts, proof], i) => `<li class="phase ${cls(i)}" id="phase-${i}"><b>${i}</b><div><h3>${t}</h3><p>${why}</p><span class="state">${state(i)}</span></div><div><ul>${parts.map(p => `<li>${p}</li>`).join("")}</ul><p class="proof">Shown by: ${proof}</p></div></li>`).join(""));
+put("flow", flow.map(([t, d, ai]) => `<li${ai ? ' class="ai"' : ""}><strong>${t}</strong>${d}</li>`).join(""));
+}
+</script>
+</body>
+</html>
