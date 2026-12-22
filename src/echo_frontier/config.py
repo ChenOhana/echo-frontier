@@ -11,9 +11,9 @@ class Limits(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    max_archive_bytes: int = Field(default=50_000_000, gt=0)
-    max_extracted_bytes: int = Field(default=250_000_000, gt=0)
-    max_archive_entries: int = Field(default=20_000, gt=0)
+    max_archive_bytes: int = Field(default=100_000_000, gt=0)
+    max_extracted_bytes: int = Field(default=500_000_000, gt=0)
+    max_archive_entries: int = Field(default=50_000, gt=0)
     max_file_bytes: int = Field(default=500_000, gt=0)
 
     max_files: int = Field(default=40, gt=0)
