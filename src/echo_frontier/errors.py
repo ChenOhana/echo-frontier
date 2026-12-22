@@ -51,3 +51,19 @@ class CorruptArchiveError(ExtractionError):
 
 class ArchiveLimitError(ExtractionError):
     pass
+
+
+class ModelError(EchoFrontierError):
+    """A model call failed. Unless a subclass says otherwise, asking again will not help."""
+
+
+class ModelAccessError(ModelError):
+    """Bad credentials, unknown model, used-up limit or unsafe setup. No later call will work."""
+
+
+class ModelUnavailableError(ModelError):
+    """Timeout, overload or server error. Worth another try."""
+
+
+class ModelOutputError(ModelError):
+    """The model answered, but not with valid data. Worth another try."""
