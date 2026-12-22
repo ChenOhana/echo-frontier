@@ -52,5 +52,15 @@ class CandidateAnswer(BaseModel):
     evidence: list[EvidenceAnswer]
 
 
+class DismissedAnswer(BaseModel):
+    chunk_id: str
+    line: int = Field(description="Line number, as shown in that chunk")
+    operation: str = Field(description="The dangerous operation, in a few words")
+    reason: str = Field(description="Why it is not a candidate, in one sentence")
+
+
 class DiscoveryAnswer(BaseModel):
     candidates: list[CandidateAnswer] = Field(description="Empty if nothing qualifies")
+    dismissed: list[DismissedAnswer] = Field(
+        description="Dangerous operations considered but not reported"
+    )

@@ -102,8 +102,18 @@ class VulnerabilityCandidate(FrozenModel):
     evidence: tuple[FindingEvidence, ...] = ()
 
 
+class DismissedOperation(FrozenModel):
+    """Something the model saw and chose not to report, so that silence can be questioned."""
+
+    operation: str
+    reason: str
+    path: RelativePath | None = None
+    line: int | None = None
+
+
 class DiscoveryResult(FrozenModel):
     candidates: tuple[VulnerabilityCandidate, ...] = ()
+    dismissed: tuple[DismissedOperation, ...] = ()
     analyzed_chunks: tuple[str, ...] = ()  # only those a model really answered about
     models: tuple[str, ...] = ()  # that really answered, which an alias can hide
     errors: tuple[str, ...] = ()

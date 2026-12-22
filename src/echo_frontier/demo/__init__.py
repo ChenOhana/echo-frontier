@@ -54,7 +54,7 @@ class ScriptedModel:
         answer = json.loads((_HERE / _ANSWERS[schema.__name__]).read_text(encoding="utf-8"))
         # The script names files. A real model would use the chunk IDs in the prompt.
         chunk_ids = {json.loads(path): chunk for chunk, path in _CHUNK_HEADER.findall(user)}
-        for candidate in answer["candidates"]:
-            for evidence in candidate["evidence"]:
-                evidence["chunk_id"] = chunk_ids[evidence["chunk_id"]]
+        cited = [e for candidate in answer["candidates"] for e in candidate["evidence"]]
+        for item in cited + answer["dismissed"]:
+            item["chunk_id"] = chunk_ids[item["chunk_id"]]
         return Completion(schema.model_validate(answer), self.name)

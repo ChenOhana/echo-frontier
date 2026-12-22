@@ -157,6 +157,12 @@ def _print_scan(result: ScanResult) -> None:
 
     if result.coverage.status is CoverageStatus.INCONCLUSIVE:
         _fail("nothing was analysed, so this scan says nothing about the package", EXIT_FAILURE)
+    if discovery.dismissed:
+        typer.echo("\nSeen by the model, but not reported")
+        for item in discovery.dismissed:
+            place = f"{item.path}:{item.line}" if item.line else "NO SUCH LINE"
+            _row("", f"{place}  {item.operation}")
+            _row("", f"  because: {item.reason}")
     if not discovery.candidates:
         typer.echo("\nNo candidates were reported. That does not mean the package is safe.")
         return

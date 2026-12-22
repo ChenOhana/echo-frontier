@@ -1,4 +1,12 @@
 {
+  "dismissed": [
+    {
+      "chunk_id": "lib/template.js",
+      "line": 3,
+      "operation": "[SYNTHETIC] Regular expression on caller input",
+      "reason": "The pattern has no nested repetition, so it runs in linear time."
+    }
+  ],
   "candidates": [
     {
       "title": "[SYNTHETIC] Command injection through the project name in createBackup",

@@ -101,6 +101,9 @@ def test_demo_labels_its_output():
         assert text in result.output
 
 
+SEEN = dict(chunk_id="?", line=1, operation="exec(cmd)", reason="the caller passes a command")
+
+
 @pytest.fixture
 def scanned(served, monkeypatch):
     """Scan a one-file package with a model that gives `reply`, or raises it."""
@@ -110,7 +113,7 @@ def scanned(served, monkeypatch):
             def complete(self, system, user, schema):
                 if isinstance(reply, Exception):
                     raise reply
-                return Completion(schema(candidates=reply), "real-model")
+                return Completion(schema(candidates=reply, dismissed=[SEEN]), "real-model")
 
         served(tgz(member("package/a.js", b"exec(cmd)\n")))
         monkeypatch.setenv("LLM_PROVIDER", "claude")
@@ -126,6 +129,7 @@ def test_scan_without_candidates_does_not_claim_safety(scanned):
     assert result.exit_code == 0
     assert "real-model" in result.output
     assert "does not mean the package is safe" in result.output
+    assert "because: the caller passes a command" in result.output
 
 
 def test_scan_fails_when_the_model_never_answered(scanned):

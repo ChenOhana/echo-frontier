@@ -4,11 +4,16 @@ from threading import Event
 
 from ..errors import ModelAccessError, ModelError
 from ..llm import Completion, LLMProvider
-from ..models.finding import DiscoveryResult, FindingEvidence, VulnerabilityCandidate
+from ..models.finding import (
+    DiscoveryResult,
+    DismissedOperation,
+    FindingEvidence,
+    VulnerabilityCandidate,
+)
 from ..models.package import DownloadedArtifact
 from ..models.source import PreparedSource, SourceChunk
 from ..source_analysis import to_file_lines
-from .answer import CandidateAnswer, DiscoveryAnswer, EvidenceAnswer
+from .answer import CandidateAnswer, DiscoveryAnswer, DismissedAnswer, EvidenceAnswer
 from .prompt import SYSTEM_PROMPT, build_prompt
 
 
@@ -41,6 +46,7 @@ def discover(
         replies = list(pool.map(ask, batches))  # in request order, so results are repeatable
 
     candidates: list[VulnerabilityCandidate] = []
+    dismissed: list[DismissedOperation] = []
     analyzed: list[str] = []
     models: list[str] = []
     errors: list[str] = []
@@ -50,6 +56,7 @@ def discover(
             continue
         analyzed += [chunk.chunk_id for chunk in batch]
         models.append(reply.model)
+        dismissed += [_locate_dismissed(item, batch) for item in reply.value.dismissed]
         for claim in reply.value.candidates:
             candidates.append(
                 VulnerabilityCandidate(
@@ -63,6 +70,7 @@ def discover(
             )
     return DiscoveryResult(
         candidates=tuple(candidates),
+        dismissed=tuple(dismissed),
         analyzed_chunks=tuple(analyzed),
         models=tuple(dict.fromkeys(models)),
         errors=tuple(dict.fromkeys(errors)),
@@ -96,8 +104,23 @@ def _locate(evidence: EvidenceAnswer, batch: list[SourceChunk]) -> FindingEviden
 
     A citation that does not resolve is kept without a location. It is never corrected.
     """
-    chunk = next((c for c in batch if c.chunk_id == evidence.chunk_id), None)
+    chunk = _find(evidence.chunk_id, batch)
     lines = to_file_lines(chunk, evidence.cited_start, evidence.cited_end) if chunk else None
     return FindingEvidence(
         **evidence.model_dump(), path=chunk.path if chunk else None, lines=lines
     )
+
+
+def _locate_dismissed(item: DismissedAnswer, batch: list[SourceChunk]) -> DismissedOperation:
+    chunk = _find(item.chunk_id, batch)
+    lines = to_file_lines(chunk, item.line, item.line) if chunk else None
+    return DismissedOperation(
+        operation=item.operation,
+        reason=item.reason,
+        path=chunk.path if chunk else None,
+        line=lines.start if lines else None,
+    )
+
+
+def _find(chunk_id: str, batch: list[SourceChunk]) -> SourceChunk | None:
+    return next((chunk for chunk in batch if chunk.chunk_id == chunk_id), None)

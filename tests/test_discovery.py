@@ -32,8 +32,9 @@ def claim(**evidence):
 class Model:
     """Answers with fixed claims, or fails for prompts that contain a given text."""
 
-    def __init__(self, *claims, fail_on="\0", error=None):
-        self.claims, self.fail_on, self.error = claims, fail_on, error
+    def __init__(self, *claims, dismissed=(), fail_on="\0", error=None):
+        self.claims, self.dismissed = claims, dismissed
+        self.fail_on, self.error = fail_on, error
         self.prompts = []
         self.system = None
 
@@ -42,7 +43,7 @@ class Model:
         self.prompts.append(user)
         if self.fail_on in user:
             raise self.error
-        return Completion(DiscoveryAnswer(candidates=self.claims), "real-model")
+        return Completion(DiscoveryAnswer(candidates=self.claims, dismissed=self.dismissed), "real-model")
 
 
 def run(model, *chunks, summary=None, max_request_chars=1000, **options):
@@ -82,6 +83,14 @@ def test_a_model_cannot_cite_a_chunk_from_another_request():
     assert first.evidence[0].lines is None
     assert second.evidence[0].lines is not None
     assert [c.candidate_id for c in result.candidates] == ["cand-001", "cand-002"]
+
+
+def test_dismissed_operations_are_kept_with_their_location():
+    seen = dict(chunk_id="a", line=2, operation="pickle.load", reason="documented")
+    model = Model(dismissed=[seen, seen | {"line": 99}])
+    known, unknown = run(model, chunk("a", "x\ny\n", start_line=10)).dismissed
+    assert (known.path, known.line, known.reason) == ("a.js", 11, "documented")
+    assert unknown.line is None
 
 
 def test_chunks_of_one_file_share_a_request_in_reading_order():
