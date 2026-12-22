@@ -183,8 +183,27 @@ No model was called. The checks ran on 136 claims saved from earlier runs with C
   the demo was. Real invented quotes have not been seen yet, so that path is proven only by tests.
 - **Duplicates:** 6 claims were merged. Reading the titles, 5 are the same problem. The sixth, in `growl`,
   joins two inputs that reach the same command. The first two versions of the rule merged too much.
-- **Review: not tried with a real model yet.** Only scripted answers were used, to save usage. How often it
-  removes false claims, or real ones, is unknown.
+- **Review:** not part of this check. See the next section.
+
+## First real reviews (2026-12-22)
+
+Claude Sonnet 5.6 reviewed claims made by Claude Opus 5.6. The first runs showed that it was inconsistent:
+it kept the known `pypickle` bug once and downgraded it once. It could not see enough of the file, and it
+treated "no application is shown" as a weakness, which is true of every library. It now gets whole files when
+they fit, and that rule is explicit. Results after the change, on saved claims:
+
+| Claim | Reviews | Result |
+|---|---|---|
+| `pypickle` 1.1.5, published bug | 4 | Kept 4 times. Suggests medium, not high |
+| `growl` 1.9.2, published bug | 1 | Kept. Suggests high, not critical |
+| `decompress` 4.2.0, path traversal, published bug | 2 | Kept once, downgraded once: it depends on other packages we do not show |
+| `decompress` 4.2.0, links | 2 | Kept twice |
+| Demo, real flaw | 3 | Kept 3 times |
+| Demo, already protected | 3 | Rejected 3 times |
+
+The rule was changed after seeing `pypickle` and `decompress`, so those rows are not independent evidence. The
+only false claim tested is one we wrote. How many false claims the reviewer removes in real packages is still
+unknown. Both models also ask for the README, which we do not send.
 
 ## Assumptions
 

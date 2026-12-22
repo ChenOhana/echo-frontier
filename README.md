@@ -35,7 +35,7 @@ Ordinary code decides whether evidence is real and how a finding ranks.
 
 ## Status
 
-Phases 0 to 5 are built. Phase 6 is next. The reviewer has not been tried with a real model yet.
+Phases 0 to 5 are built. Phase 6 is next.
 
 | Phase | What it adds | State |
 |---|---|---|

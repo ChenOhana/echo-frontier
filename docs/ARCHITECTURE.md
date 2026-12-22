@@ -143,6 +143,9 @@ and this prototype has none.
     downgraded. It does not see the first model's confidence or doubts, and it cannot be the same model.
 23. **Reading only a manifest is inconclusive.** A package can publish nothing but minified code.
 
+24. **The terminal output is complete.** Text is wrapped and never cut, and a disagreement about severity is
+    shown next to the claim. An earlier version cut the reviewer's reasoning and hid that disagreement.
+
 ## Scoring
 
 ```text
