@@ -3,7 +3,8 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from echo_frontier.config import ConfigError, Limits, LLMSettings
+from echo_frontier.config import Limits, LLMSettings
+from echo_frontier.errors import ConfigError
 
 ENV_EXAMPLE = Path(__file__).parent.parent / ".env.example"
 

@@ -4,7 +4,8 @@ import typer
 from pydantic import ValidationError
 
 from . import __version__
-from .config import ConfigError, LLMSettings
+from .config import LLMSettings
+from .errors import ConfigError
 from .models.package import Ecosystem, PackageRef
 
 EXIT_FAILURE = 1

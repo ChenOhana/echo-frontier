@@ -3,9 +3,7 @@ from urllib.parse import urlsplit
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-
-class ConfigError(Exception):
-    """The configuration cannot support what was asked. The message is safe to show."""
+from .errors import ConfigError
 
 
 class Limits(BaseModel):
