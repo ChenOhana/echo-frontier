@@ -14,11 +14,13 @@ class Limits(BaseModel):
     max_archive_bytes: int = Field(default=100_000_000, gt=0)
     max_extracted_bytes: int = Field(default=500_000_000, gt=0)
     max_archive_entries: int = Field(default=50_000, gt=0)
-    max_file_bytes: int = Field(default=500_000, gt=0)
+    max_file_bytes: int = Field(default=1_000_000, gt=0)
 
-    max_files: int = Field(default=40, gt=0)
-    max_chunks: int = Field(default=60, gt=0)
+    max_files: int = Field(default=150, gt=0)
+    max_chunks: int = Field(default=200, gt=0)
     max_chunk_chars: int = Field(default=16_000, gt=0)
+    # The limit that tracks cost: roughly 200,000 tokens of source per scan.
+    max_total_chars: int = Field(default=800_000, gt=0)
 
 
 class LLMSettings(BaseSettings):
