@@ -1,6 +1,6 @@
 # Implementation plan
 
-> Status: approved on 2026-12-22. Phases 1 to 3 are built; phase 4 is next.
+> Status: approved on 2026-12-22. Phases 1 to 4 are built; phase 5 is next.
 
 ## What the assignment requires
 
@@ -17,7 +17,7 @@ real goes to the Echo team and is not published.
 ## Starting point
 
 The folder held only the PDF: no code to reuse and no git repository.
-Local Python is 3.14.4. The tests also pass on 3.11, 3.12 and 3.13, installed through uv.
+Local Python is 3.14.4. Only Python 3.14 is supported.
 
 ## Registry checks that shaped the design (2026-12-22)
 
@@ -115,6 +115,13 @@ stray `ANTHROPIC_API_KEY` was ignored.
 
 `openai` stays the default. Anthropic's terms let people use their own login with Claude Code, but do
 not let a product offer Claude login to its users. A shipped version would need an API key.
+
+## Live check of phase 4 (2026-12-22)
+
+`scan` was run once with a real model: Claude Opus 5.6 on `is-number` 7.0.0, through the subscription
+login. It read all 100 lines and reported no candidates. This shows that the prompt and answer format
+work with a real model. It says nothing about how well the model finds real problems, because this
+package is tiny and no candidate was expected.
 
 ## Assumptions
 

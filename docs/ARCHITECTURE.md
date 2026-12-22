@@ -47,8 +47,8 @@ score, what does a customer see) is made by deterministic code we can test and e
 | J | `reporting/` | `ScanReport` -> JSON, Markdown | send anything over the network |
 | K | `orchestrator.py`, `cli.py` | wiring, failures, exit codes | analyse, score, or validate |
 
-Dependency rule: every module imports `models`; none imports another component.
-Only the orchestrator knows them all.
+Dependency rule: every module imports `models`. `discovery/` also uses `llm/` and the line-number helpers
+of `source_analysis/`. Only the orchestrator knows all components.
 
 ## Key interfaces
 
@@ -65,7 +65,7 @@ class Reviewer(Protocol):
 def extract(a: DownloadedArtifact, dest: Path, limits: Limits) -> ExtractedPackage: ...
 def build_inventory(p: ExtractedPackage, limits: Limits) -> SourceInventory: ...
 def prepare(inv: SourceInventory, limits: Limits) -> PreparedSource: ...
-def discover(src: PreparedSource, meta: PackageMetadata, llm: LLMProvider) -> DiscoveryResult: ...
+def discover(a: DownloadedArtifact, src: PreparedSource, llm: LLMProvider, ...) -> DiscoveryResult: ...
 def validate(cs: list[VulnerabilityCandidate], inv: SourceInventory) -> ValidationResult: ...
 def prioritize(c: ReviewedCandidate) -> PrioritizationResult: ...
 def draft_advisory(f: PrioritizedFinding) -> CustomerAdvisory: ...
@@ -121,6 +121,13 @@ and this prototype has none.
     Each run reports what it had available, and an answer from a session with tools or with an API
     key is refused. If a CLI version lacks one of the safety flags, we stop.
 14. **Independent review compares the models that answered.** Two names can be aliases of one model.
+
+15. **A model can only cite what its own request showed.** A citation of any other chunk gets no location,
+    so the validator will reject it. The candidate stays listed with the claim as the model made it.
+16. **A failed request costs coverage, not the scan.** Its chunks are reported as not analysed. A problem
+    that affects every request, such as a used-up limit, stops the remaining ones.
+17. **Package text cannot imitate the prompt.** Every line from the package is numbered, prefixed or
+    JSON-encoded, so it cannot fake a chunk header or an instruction of ours.
 
 ## Scoring
 

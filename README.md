@@ -26,7 +26,7 @@ flowchart TD
 
     classDef built fill:#d9efea,stroke:#1d5a55,color:#022227
     classDef ai stroke:#8b85d1,stroke-width:3px
-    class download,extract,prepare built
+    class download,extract,prepare,discover built
     class discover,review ai
 ```
 
@@ -35,7 +35,7 @@ Ordinary code decides whether evidence is real and how a finding ranks.
 
 ## Status
 
-Phases 0 to 3 are built. Phase 4 is next.
+Phases 0 to 4 are built. Phase 5 is next.
 
 | Phase | What it adds | State |
 |---|---|---|
@@ -43,8 +43,8 @@ Phases 0 to 3 are built. Phase 4 is next.
 | 1 | Data models, configuration, command-line skeleton | Built |
 | 2 | Download and safe extraction | Built |
 | 3 | Source filtering, secret redaction, chunks, coverage | Built |
-| 4 | AI discovery and offline demo | Next |
-| 5 | Evidence checks and independent review | Planned |
+| 4 | AI discovery and offline demo | Built |
+| 5 | Evidence checks and independent review | Next |
 | 6 | Scoring and ranking | Planned |
 | 7 | Customer advisories and reports | Planned |
 | 8 | Full live scan | Planned |
@@ -54,15 +54,15 @@ Phases 0 to 3 are built. Phase 4 is next.
 |---|---|
 | `check-model` | Sends one tiny question to each configured model, to test your setup |
 | `inspect` | Downloads a real package, and shows what a scan would read, skip and miss |
-| `demo` | Not implemented yet (phase 4) |
-| `scan` | Checks its input and settings only (full scan in phase 8) |
+| `demo` | Runs the stages built so far on an invented package, offline and without a key |
+| `scan` | Asks a real model about a real package, and prints raw candidates |
 
 More detail: [architecture](docs/ARCHITECTURE.md), [implementation plan](docs/IMPLEMENTATION_PLAN.md),
 and a visual overview in `docs/progress.html` (open it in a browser).
 
 ## Set up
 
-Needs Python 3.11 or later. With [uv](https://docs.astral.sh/uv/):
+Needs Python 3.14. With [uv](https://docs.astral.sh/uv/), which downloads it if needed:
 
 ```bash
 uv sync
@@ -79,6 +79,17 @@ pytest
 ```
 
 ## Try it
+
+```bash
+uv run echo-frontier demo
+```
+
+The demo needs no network and no key. The package is invented and the model's answers are scripted, but
+every other stage is the real one. It shows three candidates: one with real evidence, one that a check in
+the code already stops, and one with an invented quote. Later phases will sort them out. For now they are
+printed as raw claims.
+
+To see what a scan of a real package would cover:
 
 ```bash
 uv run echo-frontier inspect --ecosystem npm --package is-number --version 7.0.0
@@ -98,6 +109,14 @@ A scan would cover
 Large packages are only partly covered. The report says by how much and lists every reason:
 `--max-files` and `--max-chunks` change the limits. Tags such as `latest` are refused, and so are
 packages that publish only compiled files, such as `torch`.
+
+To ask a real model, first connect one as shown below, then:
+
+```bash
+uv run echo-frontier scan --ecosystem npm --package is-number --version 7.0.0
+```
+
+The output can describe unpublished vulnerabilities. Keep it private.
 
 ## Connect a model
 
