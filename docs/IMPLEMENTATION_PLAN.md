@@ -1,6 +1,6 @@
 # Implementation plan
 
-> Status: approved on 2026-12-22. Phase 1 in progress.
+> Status: approved on 2026-12-22. Phase 1 is built; phase 2 is next.
 
 ## What the assignment requires
 
