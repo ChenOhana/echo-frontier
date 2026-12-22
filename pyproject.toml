@@ -6,7 +6,7 @@ build-backend = "hatchling.build"
 name = "echo-frontier"
 version = "0.1.0"
 description = "Prototype that flags candidate vulnerabilities in npm and PyPI packages for human review"
-requires-python = ">=3.11"
+requires-python = ">=3.14"
 dependencies = [
     "httpx>=0.27",
     "packaging>=24.0",
