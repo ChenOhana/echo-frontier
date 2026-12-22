@@ -22,6 +22,7 @@ class Limits(BaseModel):
     max_chunk_chars: int = Field(default=16_000, gt=0)
     # The limit that tracks cost: roughly 200,000 tokens of source per scan.
     max_total_chars: int = Field(default=800_000, gt=0)
+    max_request_chars: int = Field(default=48_000, gt=0)
 
 
 class Provider(StrEnum):
@@ -42,6 +43,7 @@ class LLMSettings(BaseSettings):
     llm_provider: Provider = Provider.OPENAI
     llm_timeout_seconds: float = Field(default=300, gt=0)
     llm_max_retries: int = Field(default=2, ge=0, le=5)
+    llm_concurrency: int = Field(default=4, ge=1, le=16)
 
     openai_api_key: SecretStr | None = None
     openai_model: str | None = None

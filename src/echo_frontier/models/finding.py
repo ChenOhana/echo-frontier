@@ -102,6 +102,13 @@ class VulnerabilityCandidate(FrozenModel):
     evidence: tuple[FindingEvidence, ...] = ()
 
 
+class DiscoveryResult(FrozenModel):
+    candidates: tuple[VulnerabilityCandidate, ...] = ()
+    analyzed_chunks: tuple[str, ...] = ()  # only those a model really answered about
+    models: tuple[str, ...] = ()  # that really answered, which an alias can hide
+    errors: tuple[str, ...] = ()
+
+
 class EvidenceStatus(StrEnum):
     VALID = "valid"
     LINE_MISMATCH = "line_mismatch"
