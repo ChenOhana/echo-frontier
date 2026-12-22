@@ -64,7 +64,7 @@ def test_inspect_describes_the_package(served):
         "1 of 1 readable source files (2 files in the package)",
         "1 more files, not counted above",
         "partial",
-        "link or special (gap)",
+        "1 link or special",
         "a.js:1-1 (process execution)",
     ):
         assert text in result.output
@@ -97,7 +97,7 @@ def test_inspect_explains_a_hostile_archive(served):
 def test_demo_labels_its_output():
     result = runner.invoke(app, ["demo"])
     assert result.exit_code == 0
-    for text in ("SYNTHETIC DEMO", "Kept, UNVERIFIED: 1", "lib/backup.js:7", "Removed: 3", "CONFIDENTIAL"):
+    for text in ("SYNTHETIC DEMO", "KEPT, UNVERIFIED (1)", "lib/backup.js:7", "REMOVED (3)", "CONFIDENTIAL"):
         assert text in result.output
 
 
@@ -129,7 +129,7 @@ def test_scan_without_candidates_does_not_claim_safety(scanned):
     assert result.exit_code == 0
     assert "real-model" in result.output
     assert "does not mean the package is safe" in result.output
-    assert "because: the caller passes a command" in result.output
+    assert "Why not: the caller passes a command" in result.output
 
 
 def test_scan_fails_when_the_model_never_answered(scanned):
