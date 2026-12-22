@@ -56,9 +56,8 @@ Only the orchestrator knows them all.
 class RegistryAdapter(Protocol):
     def fetch(self, ref: PackageRef, dest: Path) -> DownloadedArtifact: ...
 
-class LLMProvider(Protocol):                 # HTTPX client live, mock offline
-    model_id: str
-    def complete_json(self, system: str, user: str, schema: type[T]) -> T: ...
+class LLMProvider(Protocol):                 # OpenAI-compatible API, Claude Code CLI, or mock
+    def complete(self, system: str, user: str, schema: type[T]) -> Completion[T]: ...
 
 class Reviewer(Protocol):
     def review(self, c: ValidatedCandidate, ctx: SourceContext) -> ReviewerAssessment: ...
@@ -116,6 +115,12 @@ and this prototype has none.
     are enough to find good places to split, and they work for JavaScript and TypeScript too.
 12. **The budget is text, not chunks.** Total characters track model cost. Within it, the manifest and
     entry points come first, then the code with the strongest security signals.
+
+13. **The Claude CLI is locked down, and we check that it was.** Claude Code is an agent, and we send it
+    hostile code. It runs with no tools, no MCP servers and no user settings, in an empty directory.
+    Each run reports what it had available, and an answer from a session with tools or with an API
+    key is refused. If a CLI version lacks one of the safety flags, we stop.
+14. **Independent review compares the models that answered.** Two names can be aliases of one model.
 
 ## Scoring
 

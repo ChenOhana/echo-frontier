@@ -106,16 +106,25 @@ Lines a scan would read, with default limits:
 
 On six packages (6,773 chunks), every chunk matched its source file exactly and no line was missed.
 
+## Model access (added before phase 4)
+
+Two providers sit behind one interface: an OpenAI-compatible API with a key, and the Claude Code CLI
+with the user's own subscription. The Claude one was tested live with Opus, Sonnet and Haiku
+(Claude Code 2.1.356). A planted instruction to read one file and create another had no effect, and a
+stray `ANTHROPIC_API_KEY` was ignored.
+
+`openai` stays the default. Anthropic's terms let people use their own login with Claude Code, but do
+not let a product offer Claude login to its users. A shipped version would need an API key.
+
 ## Assumptions
 
-- `OPENAI_MODEL` is required for live scans. There is no silent default.
+- A model name is required for live scans, for either provider. There is no silent default.
 - The discovery model provider may see public package source. That is inherent to a hosted model.
 - Target size is roughly 1,500 to 2,000 lines of source, small enough to walk through in an interview.
 
 ## Open items
 
-- **Before the live test in phase 8:** an API key, and which provider and models to use.
-  Phases 1 to 7 do not need one.
+- **OpenAI-compatible provider:** tested only against simulated responses. It needs a key for a live check.
 - **Before phase 9:** how Echo gets access to the private GitHub repository.
 
 ## Delivery

@@ -52,6 +52,7 @@ Phases 0 to 3 are built. Phase 4 is next.
 
 | Command | Today |
 |---|---|
+| `check-model` | Sends one tiny question to each configured model, to test your setup |
 | `inspect` | Downloads a real package, and shows what a scan would read, skip and miss |
 | `demo` | Not implemented yet (phase 4) |
 | `scan` | Checks its input and settings only (full scan in phase 8) |
@@ -98,4 +99,22 @@ Large packages are only partly covered. The report says by how much and lists ev
 `--max-files` and `--max-chunks` change the limits. Tags such as `latest` are refused, and so are
 packages that publish only compiled files, such as `torch`.
 
-Live scans will need an API key. Copy `.env.example` to `.env` and fill it in. Never commit `.env`.
+## Connect a model
+
+Copy `.env.example` to `.env`, then choose how to reach a model. Never commit `.env`.
+
+| `LLM_PROVIDER` | Uses | Set |
+|---|---|---|
+| `openai` (default) | Any OpenAI-compatible API, paid for with a key | `OPENAI_API_KEY`, `OPENAI_MODEL` |
+| `claude` | The [Claude Code](https://code.claude.com/docs) command, with your own subscription login | `CLAUDE_MODEL`, such as `opus` |
+
+Each has an optional `..._REVIEW_MODEL` for the independent reviewer, which must be a different model.
+Then test the setup:
+
+```bash
+uv run echo-frontier check-model
+```
+
+The `claude` option is for running the tool yourself, on your own login. It counts towards your plan's
+usage limits. Claude runs without tools, in an empty directory, because the code it reads is untrusted.
+An `ANTHROPIC_API_KEY` in your environment is ignored, so it is never billed by surprise.
