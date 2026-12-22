@@ -24,13 +24,13 @@ flowchart TD
     review -.->|rejected| removed
     removed -.-> report
 
-    classDef built fill:#0b4a50,stroke:#07343a,color:#fff
-    classDef ai stroke:#e0573a,stroke-width:3px
+    classDef built fill:#d9efea,stroke:#1d5a55,color:#022227
+    classDef ai stroke:#8b85d1,stroke-width:3px
     class download,extract built
     class discover,review ai
 ```
 
-Filled stages are built. Stages with a coral border use an AI model, and the review is optional.
+Green stages are built. Stages with a purple border use an AI model, and the review is optional.
 Ordinary code decides whether evidence is real and how a finding ranks.
 
 ## Status
