@@ -26,4 +26,12 @@ pip install -e . --group dev
 pytest
 ```
 
+## Try it
+
+```bash
+uv run echo-frontier inspect --ecosystem npm --package is-number --version 7.0.0
+```
+
+This downloads and unpacks the package without running it. No API key is needed.
+
 Live scans will need an API key. Copy `.env.example` to `.env` and fill it in. Never commit `.env`.
