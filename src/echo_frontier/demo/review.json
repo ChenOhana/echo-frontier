@@ -1,0 +1,26 @@
+{
+  "[SYNTHETIC] Command injection through the project name in createBackup": {
+    "data_flow_exists": "yes",
+    "input_attacker_controlled": "uncertain",
+    "effective_controls_exist": "no",
+    "impact_plausible": "yes",
+    "cited_control": null,
+    "verdict": "retain",
+    "rationale": "The name reaches a shell string without any check. Whether end users choose it depends on the application.",
+    "suggested_severity": null,
+    "missing_evidence": [
+      "An application that passes end-user text as the project name"
+    ]
+  },
+  "[SYNTHETIC] Path traversal through the file name in readUpload": {
+    "data_flow_exists": "yes",
+    "input_attacker_controlled": "uncertain",
+    "effective_controls_exist": "yes",
+    "impact_plausible": "no",
+    "cited_control": "if (!file.startsWith(ROOT + path.sep)) {",
+    "verdict": "reject",
+    "rationale": "The path is resolved first, and the check includes the separator, so a path outside the folder is refused.",
+    "suggested_severity": null,
+    "missing_evidence": []
+  }
+}

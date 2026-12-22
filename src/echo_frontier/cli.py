@@ -8,6 +8,7 @@ from . import __version__
 from .config import Limits, LLMSettings
 from .errors import ConfigError, EchoFrontierError
 from .llm import create_provider
+from .models.finding import Finding, FindingStatus
 from .models.package import Ecosystem, PackageRef
 from .models.source import CoverageStatus, ScanCoverage
 from .orchestrator import ScanResult, load_source, scan_demo, scan_package
@@ -82,7 +83,8 @@ def scan(
     typer.echo(f"Scanning {ref} with {settings.model}. Large packages take several minutes.\n")
     try:
         llm = create_provider(settings, settings.model)
-        result = scan_package(ref, limits, llm, settings.llm_concurrency)
+        reviewer = create_provider(settings, settings.review_model) if settings.review_model else None
+        result = scan_package(ref, limits, llm, reviewer, settings.llm_concurrency)
     except EchoFrontierError as error:
         _fail(str(error), EXIT_FAILURE)
     _print_scan(result)
@@ -99,7 +101,7 @@ def inspect(
     """Show what a scan would read and skip, without calling a model."""
     ref = _package_ref(ecosystem, package, version)
     try:
-        artifact, source = load_source(ref, Limits(max_files=max_files, max_chunks=max_chunks))
+        artifact, _, source = load_source(ref, Limits(max_files=max_files, max_chunks=max_chunks))
     except EchoFrontierError as error:
         _fail(str(error), EXIT_FAILURE)
 
@@ -146,13 +148,14 @@ def _print_coverage(coverage: ScanCoverage) -> None:
 
 
 def _print_scan(result: ScanResult) -> None:
-    """Show raw candidates. Exits non-zero if nothing was analysed, so it cannot pass as clean."""
+    """Show checked findings. Exits non-zero if nothing was analysed, so it cannot pass as clean."""
     discovery = result.discovery
     _row("Package", str(result.artifact.ref))
-    _row("Model", ", ".join(discovery.models) or "none answered")
+    _row("Discovery", ", ".join(discovery.models) or "none answered")
+    _row("Review", ", ".join(result.reviewed.models) or "none: claims were not challenged")
     typer.echo("\nCoverage")
     _print_coverage(result.coverage)
-    for error in discovery.errors:
+    for error in discovery.errors + result.reviewed.errors:
         _row("  Problem", error)
 
     if result.coverage.status is CoverageStatus.INCONCLUSIVE:
@@ -166,19 +169,47 @@ def _print_scan(result: ScanResult) -> None:
     if not discovery.candidates:
         typer.echo("\nNo candidates were reported. That does not mean the package is safe.")
         return
-    typer.echo(f"\n{len(discovery.candidates)} raw candidates: UNVERIFIED, evidence not checked yet")
-    for candidate in discovery.candidates:
+    findings = result.reviewed.findings
+    weak = FindingStatus.NEEDS_MORE_EVIDENCE
+    _print_findings("Kept, UNVERIFIED", [f for f in findings if not f.status.is_removed and f.status is not weak])
+    _print_findings("Need more evidence", [f for f in findings if f.status is weak])
+    removed = [f for f in findings if f.status.is_removed]
+    if removed:
+        typer.echo(f"\nRemoved: {len(removed)}")
+        for finding in removed:
+            _row(finding.candidate.candidate_id, finding.candidate.title)
+            _row(f"  {_STATUS_NAMES[finding.status]}", finding.history[-1].reason)
+    typer.echo("\nNot ranked yet. CONFIDENTIAL: do not publish or forward. Nothing was saved.")
+
+
+_STATUS_NAMES = {
+    FindingStatus.REJECTED_INVALID_EVIDENCE: "Invalid",
+    FindingStatus.REJECTED_BY_REVIEW: "Rejected",
+    FindingStatus.MERGED_DUPLICATE: "Duplicate",
+}
+
+
+def _print_findings(heading: str, findings: list[Finding]) -> None:
+    typer.echo(f"\n{heading}: {len(findings)}")
+    for finding in findings:
+        candidate = finding.candidate
         typer.echo("")
         _row(candidate.candidate_id, candidate.title)
         _row("  Claim", f"{candidate.severity} {candidate.family.replace('_', ' ')}")
         _row("  Input", candidate.attacker_input)
         _row("  Operation", candidate.sensitive_operation)
-        for item in candidate.evidence:
-            place = f"{item.path}:{item.lines.start}" if item.lines else "NO SUCH LINES"
-            _row(f"  {item.role.capitalize()}", f"{place}  {item.quote}")
+        for check in finding.evidence_checks:
+            item = candidate.evidence[check.evidence_index]
+            place = f"{item.path}:{item.lines.start}" if item.lines else str(item.path)
+            _row(f"  {item.role.capitalize()}", f"{place}  {item.quote}  [{check.status.replace('_', ' ')}]")
         for doubt in candidate.false_positive_considerations:
             _row("  Doubt", doubt)
-    typer.echo("\nCONFIDENTIAL: do not publish or forward. Nothing was saved.")
+        if finding.review:
+            _row("  Reviewer", f"{finding.review.verdict}: {finding.review.rationale}")
+            for missing in finding.review.missing_evidence:
+                _row("  Missing", missing)
+        for change in finding.history:
+            _row("  Downgraded", f"{change.reason} ({change.stage})")
 
 
 @app.command()

@@ -19,9 +19,15 @@
       "security_boundary": "Application input to the operating system shell",
       "impact": "Command execution on the server",
       "reasoning": "createBackup is exported. Its name argument is placed in a shell command without quoting or validation.",
-      "preconditions": ["The application passes end-user text as the project name"],
-      "mitigations_considered": ["No validation, escaping or argument list is used in this function"],
-      "false_positive_considerations": ["The application may restrict project names before calling this function"],
+      "preconditions": [
+        "The application passes end-user text as the project name"
+      ],
+      "mitigations_considered": [
+        "No validation, escaping or argument list is used in this function"
+      ],
+      "false_positive_considerations": [
+        "The application may restrict project names before calling this function"
+      ],
       "flow_trace": "complete",
       "input_trust": "external_assumed",
       "mitigation_analysis": "none_found",
@@ -56,9 +62,15 @@
       "security_boundary": "Upload folder to the rest of the file system",
       "impact": "Disclosure of server files",
       "reasoning": "The name argument is resolved to a path and the file at that path is read.",
-      "preconditions": ["The application passes end-user text as the file name"],
-      "mitigations_considered": ["The function compares the start of the path with the upload folder"],
-      "false_positive_considerations": ["The prefix check may be sufficient"],
+      "preconditions": [
+        "The application passes end-user text as the file name"
+      ],
+      "mitigations_considered": [
+        "The function compares the start of the path with the upload folder"
+      ],
+      "false_positive_considerations": [
+        "The prefix check may be sufficient"
+      ],
       "flow_trace": "complete",
       "input_trust": "external_assumed",
       "mitigation_analysis": "insufficient",
@@ -116,6 +128,49 @@
           "cited_end": 3,
           "quote": "return new Function('values', 'return `' + template + '`')(values);",
           "explanation": "The template is evaluated as code."
+        }
+      ]
+    },
+    {
+      "title": "[SYNTHETIC] Shell metacharacters in createBackup reach exec",
+      "family": "command_injection",
+      "severity": "medium",
+      "severity_rationale": "The attacker could run commands with the rights of the application.",
+      "reachability": "exposed_partial_path",
+      "attacker_input": "The name argument of the exported createBackup function",
+      "sensitive_operation": "child_process.exec, which starts a shell",
+      "security_boundary": "Application input to the operating system shell",
+      "impact": "Command execution on the server",
+      "reasoning": "createBackup is exported. Its name argument is placed in a shell command without quoting or validation.",
+      "preconditions": [
+        "The application passes end-user text as the project name"
+      ],
+      "mitigations_considered": [
+        "No validation, escaping or argument list is used in this function"
+      ],
+      "false_positive_considerations": [
+        "The application may restrict project names before calling this function"
+      ],
+      "flow_trace": "complete",
+      "input_trust": "external_assumed",
+      "mitigation_analysis": "none_found",
+      "model_reported_confidence": 60,
+      "evidence": [
+        {
+          "role": "source",
+          "chunk_id": "lib/backup.js",
+          "cited_start": 5,
+          "cited_end": 5,
+          "quote": "function createBackup(name, callback) {",
+          "explanation": "The name argument comes from the caller."
+        },
+        {
+          "role": "sink",
+          "chunk_id": "lib/backup.js",
+          "cited_start": 7,
+          "cited_end": 7,
+          "quote": "exec(`tar -czf ${target} projects/${name}`, callback);",
+          "explanation": "The name becomes part of a shell command."
         }
       ]
     }

@@ -16,7 +16,6 @@ from ..models.package import ArtifactKind, DownloadedArtifact, PackageMetadata, 
 
 _HERE = Path(__file__).parent
 _CHUNK_HEADER = re.compile(r'^=== CHUNK (\S+) (".*") \w+ ===$', re.MULTILINE)
-_ANSWERS = {"DiscoveryAnswer": "discovery.json"}
 
 
 def create_artifact(folder: Path) -> DownloadedArtifact:
@@ -45,16 +44,27 @@ def create_artifact(folder: Path) -> DownloadedArtifact:
     )
 
 
-class ScriptedModel:
+class ScriptedDiscovery:
     """Plays back answers written by hand, including one with an invented quote."""
 
     name = "scripted-mock-discovery"
 
     def complete(self, system: str, user: str, schema: type[T]) -> Completion[T]:
-        answer = json.loads((_HERE / _ANSWERS[schema.__name__]).read_text(encoding="utf-8"))
+        answer = json.loads((_HERE / "discovery.json").read_text(encoding="utf-8"))
         # The script names files. A real model would use the chunk IDs in the prompt.
         chunk_ids = {json.loads(path): chunk for chunk, path in _CHUNK_HEADER.findall(user)}
         cited = [e for candidate in answer["candidates"] for e in candidate["evidence"]]
         for item in cited + answer["dismissed"]:
             item["chunk_id"] = chunk_ids[item["chunk_id"]]
+        return Completion(schema.model_validate(answer), self.name)
+
+
+class ScriptedReviewer:
+    """Plays back a review, chosen by the title of the claim in the prompt."""
+
+    name = "scripted-mock-reviewer"
+
+    def complete(self, system: str, user: str, schema: type[T]) -> Completion[T]:
+        reviews = json.loads((_HERE / "review.json").read_text(encoding="utf-8"))
+        answer = next(review for title, review in reviews.items() if title in user)
         return Completion(schema.model_validate(answer), self.name)

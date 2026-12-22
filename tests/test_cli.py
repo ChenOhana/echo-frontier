@@ -97,7 +97,7 @@ def test_inspect_explains_a_hostile_archive(served):
 def test_demo_labels_its_output():
     result = runner.invoke(app, ["demo"])
     assert result.exit_code == 0
-    for text in ("SYNTHETIC DEMO", "3 raw candidates: UNVERIFIED", "lib/backup.js:7", "CONFIDENTIAL"):
+    for text in ("SYNTHETIC DEMO", "Kept, UNVERIFIED: 1", "lib/backup.js:7", "Removed: 3", "CONFIDENTIAL"):
         assert text in result.output
 
 

@@ -5,8 +5,6 @@ from pathlib import Path
 import pytest
 
 from echo_frontier.config import Limits
-from echo_frontier.demo import create_artifact
-from echo_frontier.extraction import build_inventory, extract
 from echo_frontier.orchestrator import scan_demo
 
 
@@ -36,15 +34,14 @@ def test_everything_in_the_demo_is_labelled_synthetic(result):
         assert candidate.title.startswith("[SYNTHETIC]")
 
 
-def test_demo_has_true_quotes_and_exactly_one_invented_quote(result, tmp_path):
-    inventory = build_inventory(extract(create_artifact(tmp_path), tmp_path / "x", Limits()), Limits())
-
-    def is_real(evidence):
-        lines = inventory.get(evidence.path).lines[evidence.lines.start - 1 : evidence.lines.end]
-        return evidence.quote in "\n".join(lines)
-
-    real = {c.family: all(map(is_real, c.evidence)) for c in result.discovery.candidates}
-    assert real == {"command_injection": True, "path_traversal": True, "code_injection": False}
+def test_each_false_claim_is_removed_for_the_right_reason(result):
+    outcome = {f.candidate.candidate_id: str(f.status) for f in result.reviewed.findings}
+    assert outcome == {
+        "cand-001": "AI_CANDIDATE_UNVERIFIED",
+        "cand-002": "REJECTED_BY_REVIEW",
+        "cand-003": "REJECTED_INVALID_EVIDENCE",
+        "cand-004": "MERGED_DUPLICATE",
+    }
 
 
 def test_demo_leaves_nothing_behind(no_network, monkeypatch, tmp_path):

@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .config import Limits
-from .demo import ScriptedModel, create_artifact
+from .demo import ScriptedDiscovery, ScriptedReviewer, create_artifact
 from .discovery import discover
 from .extraction import build_inventory, extract
 from .fetch import adapter_for
@@ -15,8 +15,10 @@ from .fetch.http import RegistryClient
 from .llm import LLMProvider
 from .models.finding import DiscoveryResult
 from .models.package import DownloadedArtifact, PackageRef
-from .models.source import ExtractedPackage, PreparedSource, ScanCoverage
+from .models.source import ExtractedPackage, PreparedSource, ScanCoverage, SourceInventory
+from .review import ReviewResult, review
 from .source_analysis import measure_coverage, prepare
+from .validation import merge_duplicates, validate
 
 
 @dataclass(frozen=True)
@@ -24,6 +26,7 @@ class ScanResult:
     artifact: DownloadedArtifact
     coverage: ScanCoverage
     discovery: DiscoveryResult
+    reviewed: ReviewResult
 
 
 @contextmanager
@@ -43,21 +46,22 @@ def open_package(
 
 def load_source(
     ref: PackageRef, limits: Limits, client: RegistryClient | None = None
-) -> tuple[DownloadedArtifact, PreparedSource]:
+) -> tuple[DownloadedArtifact, SourceInventory, PreparedSource]:
     """Download a version and choose what to analyse. Leaves nothing on disk."""
     with open_package(ref, limits, client) as (artifact, extracted):
-        return artifact, prepare(build_inventory(extracted, limits), limits)
+        inventory = build_inventory(extracted, limits)
+    return artifact, inventory, prepare(inventory, limits)
 
 
 def scan_package(
     ref: PackageRef,
     limits: Limits,
     llm: LLMProvider,
+    reviewer: LLMProvider | None = None,
     concurrency: int = 1,
     client: RegistryClient | None = None,
 ) -> ScanResult:
-    artifact, source = load_source(ref, limits, client)
-    return _analyse(artifact, source, llm, limits, concurrency)
+    return _analyse(*load_source(ref, limits, client), llm, reviewer, limits, concurrency)
 
 
 def scan_demo(limits: Limits) -> ScanResult:
@@ -65,14 +69,18 @@ def scan_demo(limits: Limits) -> ScanResult:
     with tempfile.TemporaryDirectory(prefix="echo-frontier-") as workspace:
         artifact = create_artifact(Path(workspace))
         extracted = extract(artifact, Path(workspace) / "source", limits)
-        source = prepare(build_inventory(extracted, limits), limits)
-    return _analyse(artifact, source, ScriptedModel(), limits, synthetic=True)
+        inventory = build_inventory(extracted, limits)
+    source = prepare(inventory, limits)
+    models = ScriptedDiscovery(), ScriptedReviewer()
+    return _analyse(artifact, inventory, source, *models, limits, synthetic=True)
 
 
 def _analyse(
     artifact: DownloadedArtifact,
+    inventory: SourceInventory,
     source: PreparedSource,
     llm: LLMProvider,
+    reviewer: LLMProvider | None,
     limits: Limits,
     concurrency: int = 1,
     synthetic: bool = False,
@@ -85,4 +93,12 @@ def _analyse(
         concurrency=concurrency,
         synthetic=synthetic,
     )
-    return ScanResult(artifact, measure_coverage(source, discovery.analyzed_chunks), discovery)
+    # Validation is free and comes first, so no review is spent on invented evidence.
+    findings = merge_duplicates(validate(discovery.candidates, inventory))
+    reviewed = ReviewResult(tuple(findings))
+    if reviewer:
+        reviewed = review(
+            findings, inventory, reviewer, max_reviews=limits.max_reviews, concurrency=concurrency
+        )
+    coverage = measure_coverage(source, discovery.analyzed_chunks)
+    return ScanResult(artifact, coverage, discovery, reviewed)

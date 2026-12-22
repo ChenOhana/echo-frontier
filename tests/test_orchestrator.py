@@ -35,7 +35,8 @@ def test_files_are_deleted_after_a_failure(workspace):
 
 def test_loaded_source_outlives_the_deleted_files(workspace):
     data = tgz(member("package/a.js", b"one()\ntwo()\n"), member("package/README.md", b"x"))
-    _, source = load_source(make_ref(), Limits(), client_for(data))
+    _, inventory, source = load_source(make_ref(), Limits(), client_for(data))
     assert [c.text for c in source.chunks] == ["one()\ntwo()\n"]
+    assert inventory.get("a.js").lines == ["one()", "two()"]
     assert source.files_in_package == 2
     assert list(workspace.iterdir()) == []

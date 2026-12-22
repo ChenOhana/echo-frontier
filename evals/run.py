@@ -34,7 +34,7 @@ def run_case(case: dict, settings: LLMSettings) -> dict:
     ref = PackageRef(**{key: case[key] for key in ("ecosystem", "name", "version")})
     limits = Limits()
     try:
-        artifact, source = load_source(ref, limits)
+        artifact, _, source = load_source(ref, limits)
         llm = create_provider(settings, settings.model)
         discovery = discover(
             artifact, source, llm, max_request_chars=limits.max_request_chars, concurrency=4
