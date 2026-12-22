@@ -1,0 +1,90 @@
+# Implementation plan
+
+> Status: approved on 2026-12-22. Phase 1 in progress.
+
+## What the assignment requires
+
+| Deliverable (from the PDF) | Constraint | File |
+|---|---|---|
+| Part 1: pipeline, prioritization, 3 metrics, customer view | Bullets, **one page maximum**, specific about package types and vulnerability families | `submission/PART1_PRODUCT_DESIGN.md` |
+| Part 2: instructions for an agent to set up the prototype | **A single Markdown file** | `submission/AGENT_SETUP.md` |
+| AI tools note: what was used, where it helped or hurt | Short | `submission/AI_TOOLS_NOTE.md` |
+
+The PDF also says that it must run on a package of *their* choice, that each finding needs
+location, severity, confidence, evidence and a draft advisory, and that a finding that looks
+real goes to the Echo team and is not published.
+
+## Starting point
+
+The folder held only the PDF: no code to reuse and no git repository.
+Local Python is 3.14.4. The dependencies install on it (checked in a scratch environment).
+
+## Registry checks that shaped the design (2026-12-22)
+
+| Observed | Consequence |
+|---|---|
+| npm accepts `is-number/latest` and returns 7.0.0 | Reject tags and ranges before the request; compare the returned version |
+| PyPI returns 3.10 when asked for `idna` 3.10.0 | Accept PEP 440 equivalents, and show requested and resolved versions |
+| `torch` 2.5.0 has 17 wheels and no sdist | Clear "unsupported artifact" error, no install attempt |
+| `uuid` 9.0.1 keeps 69 of its 70 JS files in `dist/` | Do not exclude `dist/` by name; detect minified or generated files by content |
+| `django` 5.0 has about 463,000 lines of Python in 2,774 files, 1,899 of them under test directories | Skip tests by default, rank before cutting, always show coverage |
+
+## Phases
+
+| Phase | Builds | Demonstrated by |
+|---|---|---|
+| 1 | Models, config, CLI skeleton, `git init` | `pytest`; `echo-frontier --help` |
+| 2 | npm and PyPI adapters, safe extraction | Fetch `is-number` and `idna` live; malicious-archive tests |
+| 3 | Inventory, filtering, redaction, chunking, coverage | `echo-frontier inspect` prints coverage and chunks, no model needed |
+| 4 | Provider (HTTPX and mock), discovery, synthetic package | `echo-frontier demo` prints raw candidates offline |
+| 5 | Evidence validation, deduplication, **independent review** | Demo catches the fabricated reference and the sanitized false positive |
+| 6 | Scoring and queue routing | Demo shows ranked queue and watchlist with rationale |
+| 7 | Advisory, JSON and Markdown reports | Open the generated report |
+| 8 | Orchestrator, failure handling, `scan` end to end | Live scan of a real package |
+| 9 | Clean-machine test of `AGENT_SETUP.md`, submission documents | Follow the file from an empty directory |
+
+Tests are written with each phase.
+
+## Adjustments to the brief
+
+- **Review had no phase.** Component F is specified but not scheduled. It goes in phase 5,
+  after validation, because it consumes validated candidates.
+- **`demo` arrives in phase 4 and grows.** It shows candidates first and gains each later stage.
+- **Added an `inspect` command.** It previews coverage and size before any paid model call.
+- **Added two statuses:** `REJECTED_INVALID_EVIDENCE` and `MERGED_DUPLICATE`, so the report can
+  explain every removed candidate.
+- **"Stop remote analysis" on a likely zero-day** means that no further model call mentions that
+  candidate. Remaining chunks can still be scanned, since they contain only public source.
+
+## Risks
+
+| Risk | Handling |
+|---|---|
+| Large package makes the scan slow or costly | Hard limits on files, chunks and context; `inspect`; limits adjustable by flag |
+| "OpenAI-compatible" servers differ in structured-output support | Try JSON schema, fall back to JSON mode, always validate with Pydantic |
+| Valid quotes attached to wrong reasoning | Quote checks prove the code exists, not the bug; review and mitigation scores cover the rest, and reports say so |
+| Confidence threshold of 40 is easy to pass: a real quote alone earns 30 | Sub-scores require validated references; the mocked false positives test this |
+| Prompt injection from package source | Delimited as data, schema-bound output, no tools given to the model |
+| Vulnerabilities spanning several files are missed | Imports and manifest included as context; stated as a limitation |
+| A real vulnerability is found during testing | Kept in git-ignored `reports/`, excluded from the submission, flagged for the Echo team |
+
+## Assumptions
+
+- `OPENAI_MODEL` is required for live scans. There is no silent default.
+- The discovery model provider may see public package source. That is inherent to a hosted model.
+- Target size is roughly 1,500 to 2,000 lines of source, small enough to walk through in an interview.
+
+## Open items
+
+- **Before the live test in phase 8:** an API key, and which provider and models to use.
+  Phases 1 to 7 do not need one.
+- **Before phase 9:** where the repository is hosted, and how Echo gets access to it.
+
+## Delivery
+
+The PDF asks for a single Markdown file, but an agent also needs the code. Decision: a Git
+repository plus `submission/AGENT_SETUP.md`. The file clones a pinned commit, runs the offline
+demo as a check, then runs a live scan.
+
+Embedding all the code in the Markdown file was rejected: it would be thousands of lines long,
+hard to review, and easy for an agent to copy out wrongly.
