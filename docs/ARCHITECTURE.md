@@ -10,7 +10,7 @@
  [B] acquisition ------ npm / PyPI adapters, host allowlist, hash check
       | DownloadedArtifact
  [C] extraction ------- SECURITY BOUNDARY: safe unpack, filter, redact
-      | SourceInventory (files + skipped files with reasons)
+      | ExtractedPackage, then SourceInventory (files + skipped files with reasons)
  [D] source_analysis -- rank by heuristics, chunk, apply limits
       | SourceChunk[] + ScanCoverage
  [E] discovery -------- primary model  ........................ remote call
@@ -63,7 +63,8 @@ class LLMProvider(Protocol):                 # HTTPX client live, mock offline
 class Reviewer(Protocol):
     def review(self, c: ValidatedCandidate, ctx: SourceContext) -> ReviewerAssessment: ...
 
-def build_inventory(a: DownloadedArtifact, limits: Limits) -> SourceInventory: ...
+def extract(a: DownloadedArtifact, dest: Path, limits: Limits) -> ExtractedPackage: ...
+def build_inventory(p: ExtractedPackage, limits: Limits) -> SourceInventory: ...
 def prepare(inv: SourceInventory, limits: Limits) -> PreparedSource: ...
 def discover(src: PreparedSource, meta: PackageMetadata, llm: LLMProvider) -> DiscoveryResult: ...
 def validate(cs: list[VulnerabilityCandidate], inv: SourceInventory) -> ValidationResult: ...
@@ -105,6 +106,11 @@ and this prototype has none.
    scan is inconclusive and the exit code is non-zero.
 8. **Package content is hostile everywhere.** It is delimited as data in prompts, and escaped
    in Markdown and terminal output.
+
+9. **Escaping entries fail the archive; links are skipped.** No honest package writes outside its
+   own directory, but some contain links. Links are recorded and never created.
+10. **Hidden archive data is refused.** Python's tar reader stops silently at a damaged header. Data
+    after that point could be installed by another tool without us having seen it.
 
 ## Scoring
 

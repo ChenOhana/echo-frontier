@@ -1,6 +1,6 @@
 # Implementation plan
 
-> Status: approved on 2026-12-22. Phase 1 is built; phase 2 is next.
+> Status: approved on 2026-12-22. Phases 1 and 2 are built; phase 3 is next.
 
 ## What the assignment requires
 
@@ -34,8 +34,8 @@ Local Python is 3.14.4. The tests also pass on 3.11, 3.12 and 3.13, installed th
 | Phase | Builds | Demonstrated by |
 |---|---|---|
 | 1 | Models, config, CLI skeleton, `git init` | `pytest`; `echo-frontier --help` |
-| 2 | npm and PyPI adapters, safe extraction | Fetch `is-number` and `idna` live; malicious-archive tests |
-| 3 | Inventory, filtering, redaction, chunking, coverage | `echo-frontier inspect` prints coverage and chunks, no model needed |
+| 2 | npm and PyPI adapters, safe extraction | `echo-frontier inspect` on real packages; malicious-archive tests |
+| 3 | Inventory, filtering, redaction, chunking, coverage | `inspect` also prints coverage and chunks, no model needed |
 | 4 | Provider (HTTPX and mock), discovery, synthetic package | `echo-frontier demo` prints raw candidates offline |
 | 5 | Evidence validation, deduplication, **independent review** | Demo catches the fabricated reference and the sanitized false positive |
 | 6 | Scoring and queue routing | Demo shows ranked queue and watchlist with rationale |
@@ -50,7 +50,8 @@ Tests are written with each phase.
 - **Review had no phase.** Component F is specified but not scheduled. It goes in phase 5,
   after validation, because it consumes validated candidates.
 - **`demo` arrives in phase 4 and grows.** It shows candidates first and gains each later stage.
-- **Added an `inspect` command.** It previews coverage and size before any paid model call.
+- **Added an `inspect` command.** It shows the download in phase 2, and previews coverage from
+  phase 3, before any paid model call.
 - **Added two statuses:** `REJECTED_INVALID_EVIDENCE` and `MERGED_DUPLICATE`, so the report can
   explain every removed candidate.
 - **"Stop remote analysis" on a likely zero-day** means that no further model call mentions that
@@ -67,6 +68,20 @@ Tests are written with each phase.
 | Prompt injection from package source | Delimited as data, schema-bound output, no tools given to the model |
 | Vulnerabilities spanning several files are missed | Imports and manifest included as context; stated as a limitation |
 | A real vulnerability is found during testing | Kept in git-ignored `reports/`, excluded from the submission, flagged for the Echo team |
+
+## Live check of phase 2 (2026-12-22)
+
+`inspect` was run on 27 package versions across npm and PyPI.
+
+| Result | Packages |
+|---|---|
+| Opened (23) | Includes `typescript`, `next`, `aws-sdk`, `Django`, `numpy`, `scipy`, `jupyterlab` |
+| Refused: no source published | `torch` 2.5.0, `pywin32` 306 (compiled wheels only) |
+| Refused: over the entry limit | `ansible` 9.0.1 (more than 50,000 entries) |
+| Not found | `event-stream` 3.3.6 (removed from npm) |
+
+None of the opened archives contained links or unsafe names. Those paths are covered by
+synthetic hostile archives in the tests.
 
 ## Assumptions
 

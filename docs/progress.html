@@ -62,7 +62,7 @@ footer{padding-block:24px 48px;color:var(--soft);font-size:14px}
 <ol id="track"></ol>
 <div class="facts">
 <div><b id="count"></b><span>phases built</span></div>
-<div><b>91</b><span>tests passing</span></div>
+<div><b>181</b><span>tests passing</span></div>
 <div><b>3.11–3.14</b><span>Python versions tested</span></div>
 </div>
 </section>
@@ -76,17 +76,17 @@ footer{padding-block:24px 48px;color:var(--soft);font-size:14px}
 <ol id="flow"></ol>
 </section>
 </main>
-<footer>Updated 22 December 2026, after phase 1 and before approval of phase 2.</footer>
+<footer>Updated 22 December 2026, after phase 2 and before approval of phase 3.</footer>
 <script>
 {
 // To update: change BUILT, the test count, the headline and the footer date.
-const BUILT = 2; // phases 0 to BUILT-1 are built; phase BUILT is next
-const HEADLINE = "The foundation is built. Package download is next.";
+const BUILT = 3; // phases 0 to BUILT-1 are built; phase BUILT is next
+const HEADLINE = "Real packages now open safely. Choosing what to analyse is next.";
 const phases = [
  ["Architecture","Agree on the design before writing code.",["Assignment requirements","Component boundaries and data flow","Checks against the live registries","Implementation plan"],"The architecture and plan documents"],
  ["Foundation","Define the data that every component shares.",["Models for packages, source, findings, scores, advisories and reports","Settings and scan limits","Command-line skeleton","uv and pip support"],"Run the tests and the command-line help"],
- ["Download and extraction","Fetch the exact version and open it safely, without running any of it.",["npm and PyPI downloads","SHA-256 and registry hash checks","Protection against malicious archives","Size and file-count limits"],"Download is-number and idna, and refuse hostile archives"],
- ["Source preparation","Decide what the model reads, and record what it does not.",["Source file filtering","Secret redaction","Chunks with exact line numbers","Coverage report and inspect command"],"Inspect a package without calling a model"],
+ ["Download and extraction","Fetch the exact version and open it safely, without running any of it.",["npm and PyPI downloads","SHA-256 and registry hash checks","Protection against malicious archives","Size and file-count limits"],"Inspect real packages, and refuse hostile archives"],
+ ["Source preparation","Decide what the model reads, and record what it does not.",["Source file filtering","Secret redaction","Chunks with exact line numbers","Coverage added to the inspect command"],"Inspect a package without calling a model"],
  ["AI discovery","Ask the model for structured candidates, and treat package code as untrusted.",["OpenAI-compatible connection","Offline mock model","Discovery prompt and checked output","Synthetic demo package"],"Run the demo offline to see raw candidates"],
  ["Evidence and review","Challenge every candidate before anyone relies on it.",["Quote and line checks against the real source","Rejection of invented references","Duplicate merging","Optional review by a different model"],"The demo catches a fabricated reference and a false positive"],
  ["Scoring","Put the best-supported findings first.",["Severity, reachability and confidence, scored separately","Priority ranking","Watchlist for weak but serious candidates"],"The demo shows both queues with reasons"],
