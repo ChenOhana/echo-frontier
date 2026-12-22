@@ -7,7 +7,7 @@
 ```text
  PackageRef (ecosystem, name, exact version)
       |
- [B] acquisition ------ npm / PyPI adapters, host allowlist, hash check
+ [B] fetch ------------ npm / PyPI adapters, host allowlist, hash check
       | DownloadedArtifact
  [C] extraction ------- SECURITY BOUNDARY: safe unpack, filter, redact
       | ExtractedPackage, then SourceInventory (files + skipped files with reasons)
@@ -36,7 +36,7 @@ score, what does a customer see) is made by deterministic code we can test and e
 | | Module | Input -> output | Must not |
 |---|---|---|---|
 | A | `models/`, `config.py` | shared Pydantic types, limits, settings | contain logic beyond validation |
-| B | `acquisition/` | `PackageRef` -> `DownloadedArtifact` | install, import, or substitute versions |
+| B | `fetch/` | `PackageRef` -> `DownloadedArtifact` | install, import, or substitute versions |
 | C | `extraction/` | artifact -> `SourceInventory` | write outside its temp directory |
 | D | `source_analysis/` | inventory -> chunks + `ScanCoverage` | claim that a vulnerability exists |
 | E | `discovery/` | chunks + metadata -> candidates | know about CLI, registries, or reports |

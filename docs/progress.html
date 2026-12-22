@@ -91,7 +91,7 @@ footer{padding:0 max(4vw,16px) 56px;color:var(--soft);font-size:14px}
 <div class="in">
 <div class="top"><h1 id="headline"></h1><p id="lead"></p><div id="bar" aria-hidden="true"></div><div class="stats" id="stats"></div></div>
 <figure>
-<svg id="wide" viewBox="-2 8 1184 446" role="img" aria-label="Flow graph of a scan. A package is downloaded, extracted, prepared, sent to an AI model, validated, optionally reviewed by a different AI model, scored and reported to a security researcher."></svg>
+<svg id="wide" viewBox="-2 8 1184 446" role="img" aria-label="Flow graph of a scan. A package is fetched, extracted, prepared, sent to an AI model, validated, optionally reviewed by a different AI model, scored and reported to a security researcher."></svg>
 <svg id="tall" viewBox="0 0 370 1010" role="img" aria-label="The same scan flow drawn from top to bottom."></svg>
 <figcaption><span><i class="k1"></i>Built</span><span><i class="k2"></i>Next</span><span><i></i>Planned</span><span><i class="k3"></i>Uses an AI model. Ordinary code makes every other decision.</span></figcaption>
 </figure>
@@ -125,7 +125,7 @@ const UPDATED = "Updated 22 December 2026. Phase 5 is waiting for approval.";
 const phases = [
  ["Architecture","Agree on the design before writing code.",["Assignment requirements","Component boundaries and data flow","Checks against the live registries","Implementation plan"],"the architecture and plan documents"],
  ["Foundation","Define the data that every component shares.",["Models for packages, findings, scores and reports","Settings and scan limits","Command-line skeleton","uv and pip support"],"running the tests and the command-line help"],
- ["Download and extraction","Fetch the exact version and open it safely, without running any of it.",["npm and PyPI downloads","SHA-256 and registry hash checks","Protection against hostile archives","Size and file-count limits"],"inspecting real packages and refusing hostile archives"],
+ ["Fetch and extraction","Fetch the exact version and open it safely, without running any of it.",["npm and PyPI downloads","SHA-256 and registry hash checks","Protection against hostile archives","Size and file-count limits"],"inspecting real packages and refusing hostile archives"],
  ["Source preparation","Decide what the model reads, and record what it does not.",["Source file filtering","Secret redaction","Chunks with exact line numbers","Coverage added to the inspect command"],"inspecting a package without calling a model"],
  ["AI discovery","Ask for structured candidates, and treat package code as untrusted.",["API key or Claude login (built)","Offline mock model","Discovery prompt and checked output","Synthetic demo package"],"running the demo offline to see raw candidates"],
  ["Evidence and review","Challenge every candidate before anyone relies on it.",["Quote and line checks against the real source","Rejection of invented references","Duplicate merging","Optional review by a different model"],"a demo that catches a fabricated reference and a false positive"],
@@ -153,7 +153,7 @@ chip("s-b", BUILT > 6, "Built in phases 5 and 6", "Planned for phases 5 and 6");
 
 // Flow graph: [name, phase, uses AI, wide x, wide y, icon drawn in a 20 by 20 box]
 const nodes = [
- ["Download",2,0,340,110,"M10 3v10M6 9l4 4 4-4M3 17h14"],
+ ["Fetch",2,0,340,110,"M10 3v10M6 9l4 4 4-4M3 17h14"],
  ["Extract",2,0,590,110,"M3 7l7-4 7 4v7l-7 4-7-4zM3 7l7 4 7-4M10 11v7"],
  ["Prepare",3,0,840,110,"M3 4h14l-5.500 6.500V16l-3 1.500v-7z"],
  ["Discover",4,1,1090,110,"M10 2.500l1.800 5.700 5.700 1.800-5.700 1.800L10 17.500l-1.800-5.700L2.500 10l5.700-1.800z"],

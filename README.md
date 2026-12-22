@@ -9,8 +9,8 @@ Every finding is unverified. The tool never runs package code, and reports stay 
 
 ```mermaid
 flowchart TD
-    pkg([npm or PyPI package]) -->|exact version| download[Download]
-    download -->|verified archive| extract[Extract]
+    pkg([npm or PyPI package]) -->|exact version| fetch[Fetch]
+    fetch -->|verified archive| extract[Extract]
     extract -->|package files| prepare[Prepare]
     prepare -->|numbered chunks| discover{{Discover: AI model}}
     discover -->|candidates| validate[Validate evidence]
@@ -26,7 +26,7 @@ flowchart TD
 
     classDef built fill:#d9efea,stroke:#1d5a55,color:#022227
     classDef ai stroke:#8b85d1,stroke-width:3px
-    class download,extract,prepare,discover built
+    class fetch,extract,prepare,discover built
     class discover,review ai
 ```
 
@@ -41,7 +41,7 @@ Phases 0 to 4 are built. Phase 5 is next.
 |---|---|---|
 | 0 | Architecture and plan | Built |
 | 1 | Data models, configuration, command-line skeleton | Built |
-| 2 | Download and safe extraction | Built |
+| 2 | Fetch and safe extraction | Built |
 | 3 | Source filtering, secret redaction, chunks, coverage | Built |
 | 4 | AI discovery and offline demo | Built |
 | 5 | Evidence checks and independent review | Next |
