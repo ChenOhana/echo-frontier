@@ -68,10 +68,13 @@ class SourceFile(FrozenModel):
 class SkipReason(StrEnum):
     # Left out by policy: analysing these would add noise, not coverage.
     TEST_CODE = "test_code"
+    EXAMPLE_OR_DOCS = "example_or_docs"
+    DUPLICATE = "duplicate"
     TYPE_DECLARATION = "type_declaration"
     NOT_SOURCE_CODE = "not_source_code"
     EMPTY = "empty"
     # Gaps: code or content we would have wanted to look at but did not.
+    UNSUPPORTED_LANGUAGE = "unsupported_language"
     BINARY = "binary"
     MINIFIED = "minified"
     GENERATED = "generated"
@@ -92,6 +95,8 @@ class SkipReason(StrEnum):
 
 _POLICY_SKIPS = {
     SkipReason.TEST_CODE,
+    SkipReason.EXAMPLE_OR_DOCS,
+    SkipReason.DUPLICATE,
     SkipReason.TYPE_DECLARATION,
     SkipReason.NOT_SOURCE_CODE,
     SkipReason.EMPTY,
