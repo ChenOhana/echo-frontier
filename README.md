@@ -26,7 +26,7 @@ flowchart TD
 
     classDef built fill:#d9efea,stroke:#1d5a55,color:#022227
     classDef ai stroke:#8b85d1,stroke-width:3px
-    class download,extract built
+    class download,extract,prepare built
     class discover,review ai
 ```
 
@@ -35,15 +35,15 @@ Ordinary code decides whether evidence is real and how a finding ranks.
 
 ## Status
 
-Phases 0 to 2 are built. Phase 3 is next.
+Phases 0 to 3 are built. Phase 4 is next.
 
 | Phase | What it adds | State |
 |---|---|---|
 | 0 | Architecture and plan | Built |
 | 1 | Data models, configuration, command-line skeleton | Built |
 | 2 | Download and safe extraction | Built |
-| 3 | Source filtering, secret redaction, chunks, coverage | Next |
-| 4 | AI discovery and offline demo | Planned |
+| 3 | Source filtering, secret redaction, chunks, coverage | Built |
+| 4 | AI discovery and offline demo | Next |
 | 5 | Evidence checks and independent review | Planned |
 | 6 | Scoring and ranking | Planned |
 | 7 | Customer advisories and reports | Planned |
@@ -52,7 +52,7 @@ Phases 0 to 2 are built. Phase 3 is next.
 
 | Command | Today |
 |---|---|
-| `inspect` | Downloads and unpacks a real package, and shows what it found |
+| `inspect` | Downloads a real package, and shows what a scan would read, skip and miss |
 | `demo` | Not implemented yet (phase 4) |
 | `scan` | Checks its input and settings only (full scan in phase 8) |
 
@@ -83,7 +83,19 @@ pytest
 uv run echo-frontier inspect --ecosystem npm --package is-number --version 7.0.0
 ```
 
-This downloads and unpacks the package without running it. No API key is needed. Tags such as
-`latest` are refused, and so are packages that publish only compiled files, such as `torch`.
+This shows what a scan would cover, without running the package or calling a model. No API key is
+needed. For `express` 4.19.2 it prints, among other things:
+
+```text
+A scan would cover
+  Files        13 of 13 readable source files (16 files in the package)
+  Chunks       14 of 14
+  Lines        4,248 of 4,248 (100%)
+  Status       complete
+```
+
+Large packages are only partly covered. The report says by how much and lists every reason:
+`--max-files` and `--max-chunks` change the limits. Tags such as `latest` are refused, and so are
+packages that publish only compiled files, such as `torch`.
 
 Live scans will need an API key. Copy `.env.example` to `.env` and fill it in. Never commit `.env`.
