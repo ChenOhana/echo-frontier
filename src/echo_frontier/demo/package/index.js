@@ -1,4 +1,4 @@
-// SYNTHETIC: written for the Echo Frontier offline demo. Contains a deliberate flaw. Do not use.
+// SYNTHETIC: part of the Echo Frontier demo package. Do not use.
 const { createBackup } = require("./lib/backup");
 const { readUpload } = require("./lib/uploads");
 const { render } = require("./lib/template");

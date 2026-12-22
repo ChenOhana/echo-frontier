@@ -1,4 +1,4 @@
-// SYNTHETIC: looks risky, but the check below stops path traversal.
+// SYNTHETIC: part of the Echo Frontier demo package. Do not use.
 const fs = require("fs");
 const path = require("path");
 

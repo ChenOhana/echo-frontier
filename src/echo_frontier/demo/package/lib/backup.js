@@ -1,4 +1,4 @@
-// SYNTHETIC: the flaw in this file is deliberate.
+// SYNTHETIC: part of the Echo Frontier demo package. Do not use.
 const { exec } = require("child_process");
 
 /** Compress a project folder. `name` is the project name chosen by the end user. */
