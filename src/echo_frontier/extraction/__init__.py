@@ -11,9 +11,12 @@ from ..config import Limits
 from ..errors import CorruptArchiveError
 from ..models.package import ArtifactKind, DownloadedArtifact
 from ..models.source import ExtractedPackage
+from .inventory import build_inventory
 from .tar import extract_tar
 from .writer import SafeWriter
 from .zip import extract_zip
+
+__all__ = ["build_inventory", "extract"]
 
 # What the archive readers raise on damaged input. OSError includes a bad gzip
 # checksum and a path used as both file and directory.
