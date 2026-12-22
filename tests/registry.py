@@ -6,7 +6,7 @@ import json
 
 import httpx
 
-from echo_frontier.acquisition.http import RegistryClient
+from echo_frontier.fetch.http import RegistryClient
 
 ARCHIVE = b"synthetic archive bytes"
 NPM_META = "https://registry.npmjs.org/synthetic-pkg/1.0.0"

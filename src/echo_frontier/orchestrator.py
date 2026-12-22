@@ -6,12 +6,12 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
-from .acquisition import adapter_for
-from .acquisition.http import RegistryClient
 from .config import Limits
 from .demo import ScriptedModel, create_artifact
 from .discovery import discover
 from .extraction import build_inventory, extract
+from .fetch import adapter_for
+from .fetch.http import RegistryClient
 from .llm import LLMProvider
 from .models.finding import DiscoveryResult
 from .models.package import DownloadedArtifact, PackageRef

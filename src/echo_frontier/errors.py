@@ -9,31 +9,31 @@ class ConfigError(EchoFrontierError):
     """The configuration cannot support what was asked."""
 
 
-class AcquisitionError(EchoFrontierError):
+class FetchError(EchoFrontierError):
     """The requested package version could not be downloaded."""
 
 
-class VersionNotFoundError(AcquisitionError):
+class VersionNotFoundError(FetchError):
     pass
 
 
-class RegistryUnavailableError(AcquisitionError):
+class RegistryUnavailableError(FetchError):
     """Network failure, server error or rate limit. Trying again later may work."""
 
 
-class RegistryResponseError(AcquisitionError):
+class RegistryResponseError(FetchError):
     """The registry answered with something we refuse to trust."""
 
 
-class UnsupportedArtifactError(AcquisitionError):
+class UnsupportedArtifactError(FetchError):
     pass
 
 
-class ArtifactTooLargeError(AcquisitionError):
+class ArtifactTooLargeError(FetchError):
     pass
 
 
-class IntegrityError(AcquisitionError):
+class IntegrityError(FetchError):
     """The download does not match the hash that the registry published."""
 
 

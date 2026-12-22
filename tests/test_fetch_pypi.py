@@ -2,7 +2,7 @@ import pytest
 from factories import make_ref
 from registry import ARCHIVE, PYPI_FILES, PYPI_META, FakeRegistry, pypi_file, pypi_release
 
-from echo_frontier.acquisition.pypi import PypiAdapter
+from echo_frontier.fetch.pypi import PypiAdapter
 from echo_frontier.config import Limits
 from echo_frontier.errors import (
     ArtifactTooLargeError,

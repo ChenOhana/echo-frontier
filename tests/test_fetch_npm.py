@@ -4,7 +4,7 @@ import pytest
 from factories import make_ref
 from registry import ARCHIVE, NPM_FILE, NPM_META, FakeRegistry, npm_manifest, sri
 
-from echo_frontier.acquisition.npm import NpmAdapter
+from echo_frontier.fetch.npm import NpmAdapter
 from echo_frontier.config import Limits
 from echo_frontier.errors import IntegrityError, RegistryResponseError
 
