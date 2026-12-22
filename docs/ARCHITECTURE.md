@@ -47,8 +47,8 @@ score, what does a customer see) is made by deterministic code we can test and e
 | J | `reporting/` | `ScanReport` -> JSON, Markdown | send anything over the network |
 | K | `orchestrator.py`, `cli.py` | wiring, failures, exit codes | analyse, score, or validate |
 
-Dependency rule: every module imports `models`. `discovery/` also uses `llm/` and the line-number helpers
-of `source_analysis/`. Only the orchestrator knows all components.
+Dependency rule: every module imports `models`. `discovery/` and `review/` also use `llm/`, and
+`discovery/` uses the line-number helpers of `source_analysis/`. Only the orchestrator knows all components.
 
 ## Key interfaces
 
@@ -59,14 +59,13 @@ class RegistryAdapter(Protocol):
 class LLMProvider(Protocol):                 # OpenAI-compatible API, Claude Code CLI, or mock
     def complete(self, system: str, user: str, schema: type[T]) -> Completion[T]: ...
 
-class Reviewer(Protocol):
-    def review(self, c: ValidatedCandidate, ctx: SourceContext) -> ReviewerAssessment: ...
-
 def extract(a: DownloadedArtifact, dest: Path, limits: Limits) -> ExtractedPackage: ...
 def build_inventory(p: ExtractedPackage, limits: Limits) -> SourceInventory: ...
 def prepare(inv: SourceInventory, limits: Limits) -> PreparedSource: ...
 def discover(a: DownloadedArtifact, src: PreparedSource, llm: LLMProvider, ...) -> DiscoveryResult: ...
-def validate(cs: list[VulnerabilityCandidate], inv: SourceInventory) -> ValidationResult: ...
+def validate(cs: list[VulnerabilityCandidate], inv: SourceInventory) -> list[Finding]: ...
+def merge_duplicates(fs: list[Finding]) -> list[Finding]: ...
+def review(fs: list[Finding], inv: SourceInventory, llm: LLMProvider, ...) -> ReviewResult: ...
 def prioritize(c: ReviewedCandidate) -> PrioritizationResult: ...
 def draft_advisory(f: PrioritizedFinding) -> CustomerAdvisory: ...
 ```
@@ -134,6 +133,15 @@ and this prototype has none.
     prompt now asks what callers believe they are passing: a command, or data that can turn into one.
 19. **Dismissals are recorded.** The model lists each dangerous operation it saw and did not report. That
     is how the mistake above was found, and it lets a reader question an empty result.
+
+20. **One invented citation removes a claim.** If the model made up one quote, the rest is not trusted
+    either. A real quote at the wrong lines only lowers the claim, and the correct place is noted.
+21. **Merging needs the same input and every dangerous line.** On real claims, merging by a shared
+    dangerous line hid different bugs. When in doubt both stay: a repeat costs less than a hidden finding.
+22. **The reviewer is not trusted blindly either.** It can lower a finding but never confirm one. If it
+    rejects because of a check in the code, that check must really be there. Otherwise the finding is only
+    downgraded. It does not see the first model's confidence or doubts, and it cannot be the same model.
+23. **Reading only a manifest is inconclusive.** A package can publish nothing but minified code.
 
 ## Scoring
 

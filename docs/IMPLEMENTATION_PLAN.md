@@ -1,6 +1,6 @@
 # Implementation plan
 
-> Status: approved on 2026-12-22. Phases 1 to 4 are built; phase 5 is next.
+> Status: approved on 2026-12-22. Phases 1 to 5 are built; phase 6 is next.
 
 ## What the assignment requires
 
@@ -172,8 +172,19 @@ readable lines. One scan each, compared with the advisory by hand (by Claude, no
   released later: `cross-spawn`, `semver` and `lxml-html-clean`. It found a published problem in all three.
   That is encouraging and far too few to give a success rate.
 
-Follow-ups for later phases: a scan that could read only a manifest should be inconclusive, and "documented
-behaviour" is still sometimes a reason to dismiss.
+Follow-ups: a scan that could read only a manifest is now inconclusive (phase 5). "Documented behaviour" is
+still sometimes a reason to dismiss.
+
+## Check of phase 5 on saved claims (2026-12-22)
+
+No model was called. The checks ran on 136 claims saved from earlier runs with Claude Opus 5.6.
+
+- **Evidence:** all 679 quotes were at the cited lines, so no real claim was removed. The invented quote in
+  the demo was. Real invented quotes have not been seen yet, so that path is proven only by tests.
+- **Duplicates:** 6 claims were merged. Reading the titles, 5 are the same problem. The sixth, in `growl`,
+  joins two inputs that reach the same command. The first two versions of the rule merged too much.
+- **Review: not tried with a real model yet.** Only scripted answers were used, to save usage. How often it
+  removes false claims, or real ones, is unknown.
 
 ## Assumptions
 

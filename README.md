@@ -26,7 +26,7 @@ flowchart TD
 
     classDef built fill:#d9efea,stroke:#1d5a55,color:#022227
     classDef ai stroke:#8b85d1,stroke-width:3px
-    class fetch,extract,prepare,discover built
+    class fetch,extract,prepare,discover,validate,review built
     class discover,review ai
 ```
 
@@ -35,7 +35,7 @@ Ordinary code decides whether evidence is real and how a finding ranks.
 
 ## Status
 
-Phases 0 to 4 are built. Phase 5 is next.
+Phases 0 to 5 are built. Phase 6 is next. The reviewer has not been tried with a real model yet.
 
 | Phase | What it adds | State |
 |---|---|---|
@@ -44,8 +44,8 @@ Phases 0 to 4 are built. Phase 5 is next.
 | 2 | Fetch and safe extraction | Built |
 | 3 | Source filtering, secret redaction, chunks, coverage | Built |
 | 4 | AI discovery and offline demo | Built |
-| 5 | Evidence checks and independent review | Next |
-| 6 | Scoring and ranking | Planned |
+| 5 | Evidence checks and independent review | Built |
+| 6 | Scoring and ranking | Next |
 | 7 | Customer advisories and reports | Planned |
 | 8 | Full live scan | Planned |
 | 9 | Submission documents | Planned |
@@ -55,7 +55,7 @@ Phases 0 to 4 are built. Phase 5 is next.
 | `check-model` | Sends one tiny question to each configured model, to test your setup |
 | `inspect` | Downloads a real package, and shows what a scan would read, skip and miss |
 | `demo` | Runs the stages built so far on an invented package, offline and without a key |
-| `scan` | Asks a real model about a real package, and prints raw candidates |
+| `scan` | Asks a real model about a real package, checks its claims, and prints what is left |
 
 More detail: [architecture](docs/ARCHITECTURE.md), [implementation plan](docs/IMPLEMENTATION_PLAN.md),
 and a visual overview in `docs/progress.html` (open it in a browser).
@@ -85,9 +85,8 @@ uv run echo-frontier demo
 ```
 
 The demo needs no network and no key. The package is invented and the model's answers are scripted, but
-every other stage is the real one. It shows three candidates: one with real evidence, one that a check in
-the code already stops, and one with an invented quote. Later phases will sort them out. For now they are
-printed as raw claims.
+every other stage is the real one. Four claims go in and one is left. The others are removed, each with its
+reason: an invented quote, a check in the code that already stops the attack, and a duplicate.
 
 To see what a scan of a real package would cover:
 
