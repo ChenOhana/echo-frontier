@@ -1,0 +1,124 @@
+# Echo Frontier prototype: architecture
+
+> Status: approved design. See `IMPLEMENTATION_PLAN.md` for which phases are built.
+
+## Data flow
+
+```text
+ PackageRef (ecosystem, name, exact version)
+      |
+ [B] acquisition ------ npm / PyPI adapters, host allowlist, hash check
+      | DownloadedArtifact
+ [C] extraction ------- SECURITY BOUNDARY: safe unpack, filter, redact
+      | SourceInventory (files + skipped files with reasons)
+ [D] source_analysis -- rank by heuristics, chunk, apply limits
+      | SourceChunk[] + ScanCoverage
+ [E] discovery -------- primary model  ........................ remote call
+      | VulnerabilityCandidate[]
+ [G] validation ------- no LLM: check every quote against the inventory, dedupe
+      | validated candidates            \--> rejected, with reasons
+ [F] review ----------- optional, different model ............. remote call
+      | + ReviewerAssessment
+ [H] prioritization --- no LLM: severity, reachability, confidence, routing
+      | actionable | watchlist | rejected
+ [I] advisory --------- no LLM: template from controlled vocabulary
+      |
+ [J] reporting -------- local JSON + Markdown
+
+ [K] orchestrator + CLI wire the stages together and hold no analysis logic
+```
+
+Only E and F call a model. Every trust decision (is the evidence real, what does it
+score, what does a customer see) is made by deterministic code we can test and explain.
+
+## Components
+
+| | Module | Input -> output | Must not |
+|---|---|---|---|
+| A | `models/`, `config.py` | shared Pydantic types, limits, settings | contain logic beyond validation |
+| B | `acquisition/` | `PackageRef` -> `DownloadedArtifact` | install, import, or substitute versions |
+| C | `extraction/` | artifact -> `SourceInventory` | write outside its temp directory |
+| D | `source_analysis/` | inventory -> chunks + `ScanCoverage` | claim that a vulnerability exists |
+| E | `discovery/` | chunks + metadata -> candidates | know about CLI, registries, or reports |
+| F | `review/` | candidate + source context -> assessment | run on the discovery model |
+| G | `validation/` | candidates + inventory -> validated + rejected | call an LLM or repair a reference |
+| H | `prioritization/` | candidate + validation + review -> score, queue | read model self-confidence as truth |
+| I | `advisory/` | scored candidate -> `CustomerAdvisory` | include code, paths, or model prose |
+| J | `reporting/` | `ScanReport` -> JSON, Markdown | send anything over the network |
+| K | `orchestrator.py`, `cli.py` | wiring, failures, exit codes | analyse, score, or validate |
+
+Dependency rule: every module imports `models`; none imports another component.
+Only the orchestrator knows them all.
+
+## Key interfaces
+
+```python
+class RegistryAdapter(Protocol):
+    def fetch(self, ref: PackageRef, dest: Path) -> DownloadedArtifact: ...
+
+class LLMProvider(Protocol):                 # HTTPX client live, mock offline
+    model_id: str
+    def complete_json(self, system: str, user: str, schema: type[T]) -> T: ...
+
+class Reviewer(Protocol):
+    def review(self, c: ValidatedCandidate, ctx: SourceContext) -> ReviewerAssessment: ...
+
+def build_inventory(a: DownloadedArtifact, limits: Limits) -> SourceInventory: ...
+def prepare(inv: SourceInventory, limits: Limits) -> PreparedSource: ...
+def discover(src: PreparedSource, meta: PackageMetadata, llm: LLMProvider) -> DiscoveryResult: ...
+def validate(cs: list[VulnerabilityCandidate], inv: SourceInventory) -> ValidationResult: ...
+def prioritize(c: ReviewedCandidate) -> PrioritizationResult: ...
+def draft_advisory(f: PrioritizedFinding) -> CustomerAdvisory: ...
+```
+
+## Finding lifecycle
+
+```text
+AI_CANDIDATE_UNVERIFIED
+  |- invalid evidence -----------------> REJECTED_INVALID_EVIDENCE   (listed, never actionable)
+  |- same root cause ------------------> MERGED_DUPLICATE            (keeps link to survivor)
+  |- reviewer rejects -----------------> REJECTED_BY_REVIEW          (disagreement shown)
+  |- confidence < 40 ------------------> NEEDS_MORE_EVIDENCE         (watchlist)
+  |- passes, High/Critical, strong ----> POTENTIAL_ZERO_DAY_PRIVATE_REVIEW_REQUIRED
+  '- passes ---------------------------> AI_CANDIDATE_UNVERIFIED     (actionable queue)
+```
+
+There is deliberately no `CONFIRMED` status. Confirmation needs a human researcher,
+and this prototype has none.
+
+## Decisions worth defending
+
+1. **Validate before review.** Checking a quote costs nothing. Paying a second model to
+   debate fabricated evidence does not make sense, and it would send more finding data out.
+2. **References are never repaired.** If a quote exists but at other lines, the finding is
+   downgraded and the observed location is noted. We do not quietly fix the model's citation.
+3. **Validation reads the inventory, not the prompt.** Chunking bugs cannot validate themselves.
+   Redaction preserves line numbers, and evidence is compared with the redacted text.
+4. **Confidence comes from structured facts.** The model fills in enumerated fields (source,
+   sink, hops, mitigations considered), each with a reference. Code turns those into sub-scores.
+   The model's own confidence is recorded for comparison and carries no weight.
+5. **Reachability is capped at 50 unless both the source and sink references validate.**
+   A score of 100 is defined as a clear path, so an unproven path cannot earn it.
+6. **Advisories use no LLM.** They are built from vulnerability family, severity and package
+   coordinates. Source details cannot leak because they are never an input.
+7. **"No coverage" is not "no findings".** If nothing could be analysed, the report says the
+   scan is inconclusive and the exit code is non-zero.
+8. **Package content is hostile everywhere.** It is delimited as data in prompts, and escaped
+   in Markdown and terminal output.
+
+## Scoring
+
+```text
+Confidence = 0.30 evidence + 0.30 source-to-sink + 0.20 trust boundary + 0.20 mitigation analysis
+Priority   = 0.45 severity + 0.30 reachability  + 0.25 confidence
+```
+
+An investigation-order heuristic. It is not a probability and not CVSS.
+
+The formula alone does not stop weak criticals from winning:
+
+| Case | S | R | C | Priority |
+|---|---|---|---|---|
+| Weak critical, uncapped | 100 | 100 | 40 | **85.0** |
+| Well-supported high | 80 | 75 | 90 | 81.0 |
+| Weak critical, reachability capped (decision 5) | 100 | 50 | 40 | **70.0** |
