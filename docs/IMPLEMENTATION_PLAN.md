@@ -1,6 +1,6 @@
 # Implementation plan
 
-> Status: approved on 2026-12-22. Phases 1 and 2 are built; phase 3 is next.
+> Status: approved on 2026-12-22. Phases 1 to 3 are built; phase 4 is next.
 
 ## What the assignment requires
 
@@ -61,7 +61,7 @@ Tests are written with each phase.
 
 | Risk | Handling |
 |---|---|
-| Large package makes the scan slow or costly | Hard limits on files, chunks and context; `inspect`; limits adjustable by flag |
+| Large package makes the scan slow or costly | Hard limits on files, chunks and total text; `inspect`; file and chunk limits adjustable by flag |
 | "OpenAI-compatible" servers differ in structured-output support | Try JSON schema, fall back to JSON mode, always validate with Pydantic |
 | Valid quotes attached to wrong reasoning | Quote checks prove the code exists, not the bug; review and mitigation scores cover the rest, and reports say so |
 | Confidence threshold of 40 is easy to pass: a real quote alone earns 30 | Sub-scores require validated references; the mocked false positives test this |
@@ -82,6 +82,29 @@ Tests are written with each phase.
 
 None of the opened archives contained links or unsafe names. Those paths are covered by
 synthetic hostile archives in the tests.
+
+## Live check of phase 3 (2026-12-22)
+
+`inspect` was run on 22 real packages. The first run exposed problems that synthetic tests missed:
+
+| Problem | Fix |
+|---|---|
+| `typescript` showed 100% of lines although its main files were too large to read | Unread files are counted and shown separately |
+| `lodash` spent its budget on 57 tiny files (9% of lines read) | A total text budget replaced the tight chunk count |
+| `express` was flagged for process execution because of `RegExp.exec()` | The pattern now excludes that method |
+| `next` and `numpy` took 20 seconds | One pass per file, and chunk scoring only for selected files |
+
+Lines a scan would read, with default limits:
+
+| Package | Readable lines covered | Not readable |
+|---|---|---|
+| `express`, `uuid`, `requests` | 100% | none |
+| `axios` | 100% | 2 minified files |
+| `cryptography` | 100% | 71 files in unsupported languages, mostly Rust and C |
+| `lodash` | 58% | 2 minified files |
+| `Django` | 15% | 73 files, mostly vendored |
+
+On six packages (6,773 chunks), every chunk matched its source file exactly and no line was missed.
 
 ## Assumptions
 

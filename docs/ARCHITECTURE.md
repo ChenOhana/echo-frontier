@@ -112,6 +112,11 @@ and this prototype has none.
 10. **Hidden archive data is refused.** Python's tar reader stops silently at a damaged header. Data
     after that point could be installed by another tool without us having seen it.
 
+11. **No `ast.parse` on package code.** Python documents that crafted input can crash it. Line patterns
+    are enough to find good places to split, and they work for JavaScript and TypeScript too.
+12. **The budget is text, not chunks.** Total characters track model cost. Within it, the manifest and
+    entry points come first, then the code with the strongest security signals.
+
 ## Scoring
 
 ```text
