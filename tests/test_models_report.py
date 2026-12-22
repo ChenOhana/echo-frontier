@@ -37,7 +37,15 @@ def make_report(*findings):
             downloaded_at=datetime.now(UTC),
             path=Path("/tmp/a.tgz"),
         ),
-        coverage=dict(files_total=1, files_analyzed=1, chunks_total=1, chunks_analyzed=1),
+        coverage=dict(
+            files_in_package=1,
+            files_total=1,
+            files_analyzed=1,
+            chunks_total=1,
+            chunks_analyzed=1,
+            lines_total=1,
+            lines_analyzed=1,
+        ),
         findings=findings,
     )
 

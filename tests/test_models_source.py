@@ -17,7 +17,15 @@ def make_file(text, path="src/a.py"):
 
 
 def coverage(**overrides):
-    counts = dict(files_total=2, files_analyzed=1, chunks_total=3, chunks_analyzed=3)
+    counts = dict(
+        files_in_package=5,
+        files_total=2,
+        files_analyzed=1,
+        chunks_total=3,
+        chunks_analyzed=3,
+        lines_total=30,
+        lines_analyzed=30,
+    )
     return ScanCoverage(**(counts | overrides))
 
 
@@ -58,6 +66,11 @@ def test_gaps_make_coverage_partial(reason):
     assert coverage(skipped=skipped).status is CoverageStatus.PARTIAL
 
 
+def test_unread_files_are_counted_apart_from_limits():
+    skipped = [SkippedFile(path=r, reason=r) for r in ("too_large", "minified", "file_limit", "empty")]
+    assert coverage(skipped=skipped).files_unread == 2
+
+
 def test_unanalysed_chunks_make_coverage_partial():
     assert coverage(chunks_analyzed=2).status is CoverageStatus.PARTIAL
 
@@ -66,6 +79,7 @@ def test_status_is_serialised():
     assert coverage().model_dump()["status"] == "complete"
 
 
-def test_rejects_impossible_counts():
-    with pytest.raises(ValidationError, match="more files or chunks"):
-        coverage(files_analyzed=9)
+@pytest.mark.parametrize("field", ["files_analyzed", "chunks_analyzed", "lines_analyzed"])
+def test_rejects_impossible_counts(field):
+    with pytest.raises(ValidationError, match="than exist"):
+        coverage(**{field: 99})
