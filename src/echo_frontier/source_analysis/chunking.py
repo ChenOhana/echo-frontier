@@ -6,6 +6,7 @@ that ast.parse can crash the interpreter on crafted input, and packages are host
 
 import hashlib
 import re
+from itertools import islice
 
 from ..models.source import Language, LineRange, SourceChunk, SourceFile, split_lines
 from .signals import find_signals
@@ -91,11 +92,17 @@ def _make_chunk(file: SourceFile, lines: list[str], start: int, end: int) -> Sou
     )
 
 
+def import_lines(lines: list[str], language: Language) -> list[int]:
+    """Numbers of the first import lines, which say what the names in the code refer to."""
+    pattern = _PY_IMPORT if language is Language.PYTHON else _JS_IMPORT
+    found = (number for number, line in enumerate(lines, start=1) if pattern.match(line))
+    return list(islice(found, _MAX_CONTEXT_LINES))
+
+
 def _context(lines: list[str], start: int, language: Language) -> tuple[str, ...]:
     if start == 0 or language is Language.MANIFEST:
         return ()
-    is_import = _PY_IMPORT if language is Language.PYTHON else _JS_IMPORT
-    imports = [line for line in lines[:start] if is_import.match(line)][:_MAX_CONTEXT_LINES]
+    imports = [lines[number - 1] for number in import_lines(lines[:start], language)]
     enclosing = []
     if lines[start][:1].isspace():
         top_level = _PY_START if language is Language.PYTHON else _JS_START

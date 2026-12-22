@@ -110,15 +110,27 @@ def test_a_failed_review_keeps_the_finding_and_access_problems_stop_the_rest():
     assert len(reviewer.prompts) == 1
 
 
-def test_the_reviewer_sees_nearby_code_but_not_the_first_models_opinion():
+def test_the_reviewer_sees_the_file_but_not_the_first_models_opinion():
     reviewer = Reviewer(answers())
     run(reviewer, finding(severity_rationale="VERY SURE", false_positive_considerations=["MY DOUBT"]))
     (prompt,) = reviewer.prompts
+    assert "\n1| line1();" in prompt
     assert "\n100| exec('ls ' + name);" in prompt
-    assert "\n60| line60();" in prompt
-    assert "\n59| " not in prompt
+    assert "\n200| line200();" in prompt
     assert "VERY SURE" not in prompt
     assert "MY DOUBT" not in prompt
+
+
+def test_a_large_file_is_reduced_to_imports_and_nearby_code():
+    lines = ["const { exec } = require('child_process');", *LINES[1:], "x" * 50_000]
+    reviewer = Reviewer(answers())
+    review([finding()], make_inventory({"a.js": "\n".join(lines) + "\n"}), reviewer, max_reviews=1)
+    (prompt,) = reviewer.prompts
+    assert "\n1| const { exec } = require('child_process');" in prompt
+    assert "\n60| line60();" in prompt
+    assert "\n59| " not in prompt
+    assert "[lines left out]" in prompt
+    assert len(prompt) < 45_000
 
 
 def test_claim_text_cannot_imitate_the_prompt():

@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 from ..models.assessment import Severity
 from ..models.finding import Finding, ReviewAnswer, ReviewVerdict
 from ..models.source import SourceInventory
+from ..source_analysis import import_lines
 
 _CONTEXT_LINES = 40
 _MAX_CONTEXT_CHARS = 40_000
@@ -24,8 +25,13 @@ Answer these questions first:
 
 Then choose a verdict:
 - reject: the code shown disproves the claim. At least one answer above must be the reason.
-- downgrade: a necessary step is missing or doubtful.
+- downgrade: a step inside the package is missing or doubtful, for example because it depends on code
+  you cannot see.
 - retain: you tried to disprove the claim and could not.
+
+This is a library, so the application that uses it is never shown. That alone is no reason to
+downgrade. Nor is missing documentation. Answer "uncertain" and list it under missing_evidence. If the
+severity is too high for what is shown, say so in suggested_severity instead of downgrading.
 
 Do not reject because behaviour is documented, or because the caller might be careful. Those are open
 questions for a human: use uncertain, and say what is missing. Do not retain a claim just because it
@@ -49,7 +55,9 @@ class ReviewAnswers(BaseModel):
 
 
 def build_prompt(finding: Finding, inventory: SourceInventory) -> str:
-    """Show the claim and the code around its evidence, with real line numbers.
+    """Show the claim and each cited file, with real line numbers.
+
+    A file that does not fit is reduced to its imports and the code around the evidence.
 
     The first model's confidence, severity reasoning and doubts are left out, so that
     the reviewer forms its own opinion.
@@ -99,6 +107,10 @@ def _code_around(finding: Finding, inventory: SourceInventory) -> list[str]:
         if file is None:
             continue
         parts += ["", f"=== FILE {json.dumps(path)} ==="]
+        if len(file.text) <= budget:
+            numbers = set(range(1, len(file.lines) + 1))
+        else:
+            numbers |= set(import_lines(file.lines, file.language))
         previous = 0
         for number in sorted(n for n in numbers if n <= len(file.lines)):
             line = f"{number}| {file.lines[number - 1]}"
