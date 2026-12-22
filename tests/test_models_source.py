@@ -23,6 +23,7 @@ def coverage(**overrides):
         files_analyzed=1,
         chunks_total=3,
         chunks_analyzed=3,
+        code_files_analyzed=1,
         lines_total=30,
         lines_analyzed=30,
     )
@@ -52,7 +53,7 @@ def test_chunk_end_line_is_inclusive():
 
 
 def test_nothing_analysed_is_inconclusive():
-    assert coverage(files_analyzed=0, chunks_analyzed=0).status is CoverageStatus.INCONCLUSIVE
+    assert coverage(chunks_analyzed=0, code_files_analyzed=0).status is CoverageStatus.INCONCLUSIVE
 
 
 def test_skipping_tests_does_not_reduce_coverage():

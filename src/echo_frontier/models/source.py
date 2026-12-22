@@ -176,6 +176,7 @@ class ScanCoverage(FrozenModel):
     files_analyzed: int = Field(ge=0)
     chunks_total: int = Field(ge=0)
     chunks_analyzed: int = Field(ge=0)
+    code_files_analyzed: int = Field(ge=0)  # without manifests
     lines_total: int = Field(ge=0)
     lines_analyzed: int = Field(ge=0)
     skipped: tuple[SkippedFile, ...] = ()
@@ -200,7 +201,7 @@ class ScanCoverage(FrozenModel):
     @property
     def status(self) -> CoverageStatus:
         """INCONCLUSIVE keeps "we looked at nothing" from reading as "nothing found"."""
-        if self.chunks_analyzed == 0:
+        if self.code_files_analyzed == 0:
             return CoverageStatus.INCONCLUSIVE
         if self.chunks_analyzed < self.chunks_total or any(s.reason.is_gap for s in self.skipped):
             return CoverageStatus.PARTIAL

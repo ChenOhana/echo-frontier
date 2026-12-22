@@ -43,6 +43,7 @@ def make_report(*findings):
             files_analyzed=1,
             chunks_total=1,
             chunks_analyzed=1,
+            code_files_analyzed=1,
             lines_total=1,
             lines_analyzed=1,
         ),

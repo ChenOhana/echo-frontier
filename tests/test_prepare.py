@@ -133,6 +133,14 @@ def test_chunks_the_model_failed_on_are_reported():
     assert [str(s.reason) for s in coverage.skipped] == ["model_failure"]
 
 
+def test_reading_only_the_manifest_is_inconclusive():
+    skipped = (SkippedFile(path="dist/index.js", reason="minified"),)
+    source = prepare(inventory({"package.json": "{}"}, skipped), Limits())
+    coverage = measure_coverage(source, [c.chunk_id for c in source.chunks])
+    assert coverage.files_analyzed == 1
+    assert coverage.status == "inconclusive"
+
+
 def test_package_without_readable_source_is_inconclusive():
     skipped = (SkippedFile(path="a.min.js", reason="minified"),)
     coverage = measure_coverage(prepare(inventory({}, skipped), Limits()), [])

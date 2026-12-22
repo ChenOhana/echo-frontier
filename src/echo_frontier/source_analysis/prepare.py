@@ -95,6 +95,13 @@ def measure_coverage(source: PreparedSource, analyzed: Collection[str]) -> ScanC
         files_analyzed=len(lines),
         chunks_total=source.chunks_total,
         chunks_analyzed=sum(c.chunk_id in analyzed for c in source.chunks),
+        code_files_analyzed=len(
+            {
+                c.path
+                for c in source.chunks
+                if c.chunk_id in analyzed and c.language is not Language.MANIFEST
+            }
+        ),
         lines_total=source.lines_total,
         lines_analyzed=sum(map(len, lines.values())),  # overlaps are counted once
         skipped=source.skipped
