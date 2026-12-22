@@ -17,7 +17,7 @@ real goes to the Echo team and is not published.
 ## Starting point
 
 The folder held only the PDF: no code to reuse and no git repository.
-Local Python is 3.14.4. The dependencies install on it (checked in a scratch environment).
+Local Python is 3.14.4. The tests also pass on 3.11, 3.12 and 3.13, installed through uv.
 
 ## Registry checks that shaped the design (2026-12-22)
 
@@ -78,7 +78,7 @@ Tests are written with each phase.
 
 - **Before the live test in phase 8:** an API key, and which provider and models to use.
   Phases 1 to 7 do not need one.
-- **Before phase 9:** where the repository is hosted, and how Echo gets access to it.
+- **Before phase 9:** how Echo gets access to the private GitHub repository.
 
 ## Delivery
 
