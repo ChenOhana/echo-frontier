@@ -129,6 +129,12 @@ and this prototype has none.
 17. **Package text cannot imitate the prompt.** Every line from the package is numbered, prefixed or
     JSON-encoded, so it cannot fake a chunk header or an instruction of ours.
 
+18. **Discovery reports what is worth checking; later stages decide.** The first prompt told the model to
+    leave out documented behaviour, so it silently dropped a published vulnerability in `pypickle`. The
+    prompt now asks what callers believe they are passing: a command, or data that can turn into one.
+19. **Dismissals are recorded.** The model lists each dangerous operation it saw and did not report. That
+    is how the mistake above was found, and it lets a reader question an empty result.
+
 ## Scoring
 
 ```text

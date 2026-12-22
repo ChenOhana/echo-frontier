@@ -123,6 +123,30 @@ login. It read all 100 lines and reported no candidates. This shows that the pro
 work with a real model. It says nothing about how well the model finds real problems, because this
 package is tiny and no candidate was expected.
 
+## Measuring discovery (2026-12-22)
+
+`pypickle` 1.1.5 has a published vulnerability (CVE-2025-5174), and `scan` reported nothing. The model had
+read the right line and dismissed it because of a rule in our prompt. We measured before and after the fix
+with Claude Opus 5.6, one run per package:
+
+| Packages | Before | After |
+|---|---|---|
+| Known vulnerable, used while fixing the prompt | 9 of 10 found | 10 of 10 |
+| Known vulnerable, held out | not run | 7 of 7 |
+| Simple packages without an advisory | 0 candidates in 3 | 0 candidates in 6 of 7 |
+
+`pypickle` 1.1.5 was found in four of four runs with the new prompt. In two of these runs (28 packages),
+all 269 quotes were at exactly the lines the model cited.
+
+What this does not show:
+
+- **Real discovery ability.** These vulnerabilities are public, so the model may remember them.
+- **Precision.** Fixed versions also got candidates, slightly more often than before. Without an advisory
+  we cannot tell a false alarm from an unpublished problem. Those candidates are kept private.
+- **Severity or ranking.** Larger packages get several overlapping candidates. Phase 5 merges them.
+
+The model does not see the README, so it cannot tell whether a danger is already documented there.
+
 ## Assumptions
 
 - A model name is required for live scans, for either provider. There is no silent default.

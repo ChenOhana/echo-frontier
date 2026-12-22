@@ -116,7 +116,14 @@ To ask a real model, first connect one as shown below, then:
 uv run echo-frontier scan --ecosystem npm --package is-number --version 7.0.0
 ```
 
-The output can describe unpublished vulnerabilities. Keep it private.
+The output also lists the dangerous operations that the model saw but did not report, with its reason, so
+an empty result can be questioned. It can describe unpublished vulnerabilities. Keep it private.
+
+To measure discovery on packages with published vulnerabilities (one or more model calls per package):
+
+```bash
+uv run python evals/run.py my-label
+```
 
 ## Connect a model
 
