@@ -1,0 +1,7 @@
+{
+  "name": "synthetic-demo-package",
+  "version": "1.0.0",
+  "description": "Synthetic package for the Echo Frontier offline demo. Not a real package.",
+  "private": true,
+  "main": "index.js"
+}
