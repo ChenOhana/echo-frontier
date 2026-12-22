@@ -1,5 +1,5 @@
 from enum import StrEnum
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 from typing import Annotated
 
 from pydantic import AfterValidator, Field, computed_field, field_validator, model_validator
@@ -79,6 +79,8 @@ class SkipReason(StrEnum):
     SENSITIVE = "sensitive"
     TOO_LARGE = "too_large"
     UNREADABLE = "unreadable"
+    LINK_OR_SPECIAL = "link_or_special"
+    UNSAFE_NAME = "unsafe_name"
     FILE_LIMIT = "file_limit"
     CHUNK_LIMIT = "chunk_limit"
     MODEL_FAILURE = "model_failure"
@@ -100,6 +102,15 @@ class SkippedFile(FrozenModel):
     path: str
     reason: SkipReason
     detail: str = ""
+
+
+class ExtractedPackage(FrozenModel):
+    """Files unpacked from an archive, before anything decides which are source code."""
+
+    ref: PackageRef
+    root: Path = Field(exclude=True)
+    files: tuple[RelativePath, ...]  # relative to root
+    skipped: tuple[SkippedFile, ...] = ()
 
 
 class SourceInventory(FrozenModel):
