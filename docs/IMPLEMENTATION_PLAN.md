@@ -140,12 +140,40 @@ all 269 quotes were at exactly the lines the model cited.
 
 What this does not show:
 
-- **Real discovery ability.** These vulnerabilities are public, so the model may remember them.
+- **Real discovery ability.** These vulnerabilities are public, so the model may remember them. See below.
 - **Precision.** Fixed versions also got candidates, slightly more often than before. Without an advisory
   we cannot tell a false alarm from an unpublished problem. Those candidates are kept private.
 - **Severity or ranking.** Larger packages get several overlapping candidates. Phase 5 merges them.
 
 The model does not see the README, so it cannot tell whether a danger is already documented there.
+
+### Does the model find problems, or remember them? (2026-12-22)
+
+A repeat of the benchmark found 17 of 17 known problems again. Then we tried two memory tests.
+
+**Hiding the package name does not work.** We removed names, URLs and credits. The score stayed at 17 of 17
+twice, but the model still named all 22 packages we asked it about, from the code alone. This test proves
+nothing, so we dropped it.
+
+**Advisories published after the model's training data ends (October 2026)** are a better test. We chose by a
+rule fixed in advance: single-package advisories from 8 November on, in our families, with at most 3,000
+readable lines. One scan each, compared with the advisory by hand (by Claude, not by an independent person):
+
+| Result | Packages |
+|---|---|
+| Found the published problem | 10 of 14 |
+| Found a different published problem (CVE-2026-141556) | 1: `lxml-html-clean` |
+| Reported something else in the same function | 1: `promzard` |
+| Saw the right line, dismissed it as documented | 1: `@tinyhttp/send` |
+| Never saw the code, because it is only published minified | 1: `code-review-mcp-server` |
+
+- **Counting by family overstates the result.** It says 12 of 14. `evals/run.py` prints that number.
+- **Most of these fixes were public before October 2026**, so the model could have seen them. Only three were
+  released later: `cross-spawn`, `semver` and `lxml-html-clean`. It found a published problem in all three.
+  That is encouraging and far too few to give a success rate.
+
+Follow-ups for later phases: a scan that could read only a manifest should be inconclusive, and "documented
+behaviour" is still sometimes a reason to dismiss.
 
 ## Assumptions
 
