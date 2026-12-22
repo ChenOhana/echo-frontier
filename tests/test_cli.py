@@ -6,6 +6,7 @@ from registry import NPM_FILE, NPM_META, FakeRegistry, npm_manifest
 from typer.testing import CliRunner
 
 from echo_frontier.cli import app
+from echo_frontier.llm import Completion
 
 runner = CliRunner()
 SCAN = ["scan", "--ecosystem", "npm", "--package", "is-number", "--version"]
@@ -96,3 +97,39 @@ def test_unfinished_demo_fails_loudly():
     result = runner.invoke(app, ["demo"])
     assert result.exit_code == 1
     assert "not implemented yet" in result.output
+
+
+@pytest.fixture
+def claude_models(monkeypatch):
+    """Configure the Claude provider, with a fake that answers as the given real models."""
+
+    def configure(names, **settings):
+        for key, value in settings.items():
+            monkeypatch.setenv(key, value)
+
+        class Fake:
+            def __init__(self, model):
+                self.model = model
+
+            def complete(self, system, user, schema):
+                return Completion(schema(answer=42), names[self.model])
+
+        monkeypatch.setattr("echo_frontier.cli.create_provider", lambda _, model: Fake(model))
+
+    monkeypatch.setenv("LLM_PROVIDER", "claude")
+    return configure
+
+
+def test_check_model_reports_what_answered(claude_models):
+    claude_models({"opus": "claude-opus-5-6"}, CLAUDE_MODEL="opus")
+    result = runner.invoke(app, ["check-model"])
+    assert result.exit_code == 0
+    assert "opus works (answered as claude-opus-5-6)" in result.output
+
+
+def test_check_model_sees_through_aliases(claude_models):
+    same = "claude-opus-5-6"
+    claude_models({"opus": same, same: same}, CLAUDE_MODEL="opus", CLAUDE_REVIEW_MODEL=same)
+    result = runner.invoke(app, ["check-model"])
+    assert result.exit_code == 2
+    assert "not independent" in result.output

@@ -2,11 +2,12 @@ from collections import Counter
 from typing import Annotated, NoReturn
 
 import typer
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from . import __version__
 from .config import Limits, LLMSettings
 from .errors import ConfigError, EchoFrontierError
+from .llm import create_provider
 from .models.package import Ecosystem, PackageRef
 from .models.source import CoverageStatus
 from .orchestrator import load_source
@@ -68,7 +69,7 @@ def _live_settings() -> LLMSettings:
 
 @app.command()
 def scan(ecosystem: EcosystemOption, package: PackageOption, version: VersionOption) -> None:
-    """Scan one package version with a live model. Needs an API key."""
+    """Scan one package version with a live model. Needs an API key or a Claude login."""
     ref = _package_ref(ecosystem, package, version)
     _live_settings()
     _fail(f"scanning {ref} is not implemented yet", EXIT_FAILURE)
@@ -131,6 +132,34 @@ def inspect(
 def demo() -> None:
     """Run the full pipeline offline on a synthetic package. Needs no API key."""
     _fail("the offline demo is not implemented yet", EXIT_FAILURE)
+
+
+class _Probe(BaseModel):
+    answer: int
+
+
+@app.command("check-model")
+def check_model() -> None:
+    """Send one tiny question to each configured model, to test your setup."""
+    settings = _live_settings()
+    _row("Provider", settings.llm_provider)
+    answered = {}
+    for role, model in (("Discovery", settings.model), ("Review", settings.review_model)):
+        if model is None:
+            _row(role, "not configured (optional)")
+            continue
+        try:
+            reply = create_provider(settings, model).complete(
+                "You answer arithmetic questions.", "What is 6 times 7?", _Probe
+            )
+        except EchoFrontierError as error:
+            _fail(f"{role.lower()} model {model}: {error}", EXIT_FAILURE)
+        if reply.value.answer != 42:
+            _fail(f"{role.lower()} model {model} gave a wrong answer", EXIT_FAILURE)
+        answered[role] = reply.model
+        _row(role, f"{model} works (answered as {reply.model})")
+    if len(answered) == 2 and len(set(answered.values())) == 1:
+        _fail("both names lead to the same model, so review is not independent", EXIT_USAGE)
 
 
 @app.command()
