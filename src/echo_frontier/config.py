@@ -23,6 +23,7 @@ class Limits(BaseModel):
     # The limit that tracks cost: roughly 200,000 tokens of source per scan.
     max_total_chars: int = Field(default=800_000, gt=0)
     max_request_chars: int = Field(default=48_000, gt=0)
+    max_reviews: int = Field(default=30, gt=0)
 
 
 class Provider(StrEnum):

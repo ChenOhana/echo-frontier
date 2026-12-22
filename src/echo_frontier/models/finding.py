@@ -159,6 +159,7 @@ class ReviewerAssessment(FrozenModel):
     impact_plausible: ReviewAnswer
     suggested_severity: Severity | None = None
     missing_evidence: tuple[str, ...] = ()
+    cited_control: str | None = None  # the code that stops the attack, if there is any
 
 
 class FindingStatus(StrEnum):
