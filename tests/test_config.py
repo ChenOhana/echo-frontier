@@ -28,24 +28,24 @@ def test_missing_settings_are_named():
 
 
 def test_key_is_not_printed():
-    assert "test-key" not in repr(LLMSettings(api_key="test-key"))
+    assert "test-key" not in repr(LLMSettings(openai_api_key="test-key"))
 
 
 @pytest.mark.parametrize("reviewer", ["model-a", "MODEL-A", " model-a "])
 def test_reviewer_must_be_a_different_model(reviewer):
     with pytest.raises(ValidationError, match="not independent review"):
-        LLMSettings(model="model-a", review_model=reviewer)
+        LLMSettings(openai_model="model-a", openai_review_model=reviewer)
 
 
 @pytest.mark.parametrize("url", ["http://example.com/v1", "ftp://example.com", "example.com"])
 def test_key_is_never_sent_in_clear_text(url):
     with pytest.raises(ValidationError, match="must use https"):
-        LLMSettings(base_url=url)
+        LLMSettings(openai_base_url=url)
 
 
 @pytest.mark.parametrize("url", ["https://example.com/v1/", "http://localhost:11434/v1"])
 def test_accepts_https_and_local_servers(url):
-    assert LLMSettings(base_url=url).base_url == url.rstrip("/")
+    assert LLMSettings(openai_base_url=url).openai_base_url == url.rstrip("/")
 
 
 def test_limits_must_be_positive():
@@ -55,3 +55,23 @@ def test_limits_must_be_positive():
 
 def test_every_allowed_file_can_have_a_chunk():
     assert Limits().max_chunks >= Limits().max_files
+
+
+def test_provider_selects_its_own_models(monkeypatch):
+    monkeypatch.setenv("OPENAI_MODEL", "model-a")
+    monkeypatch.setenv("CLAUDE_MODEL", "opus")
+    monkeypatch.setenv("CLAUDE_REVIEW_MODEL", "sonnet")
+    assert (LLMSettings().model, LLMSettings().review_model) == ("model-a", None)
+    monkeypatch.setenv("LLM_PROVIDER", "claude")
+    assert (LLMSettings().model, LLMSettings().review_model) == ("opus", "sonnet")
+
+
+def test_claude_provider_needs_a_model_but_no_key():
+    LLMSettings(llm_provider="claude", claude_model="opus").require_live()
+    with pytest.raises(ConfigError, match="needs CLAUDE_MODEL"):
+        LLMSettings(llm_provider="claude").require_live()
+
+
+def test_claude_reviewer_must_differ():
+    with pytest.raises(ValidationError, match="CLAUDE_REVIEW_MODEL must differ"):
+        LLMSettings(llm_provider="claude", claude_model="opus", claude_review_model="Opus")
