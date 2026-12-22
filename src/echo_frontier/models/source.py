@@ -1,0 +1,154 @@
+from enum import StrEnum
+from pathlib import PurePosixPath
+from typing import Annotated
+
+from pydantic import AfterValidator, Field, computed_field, field_validator, model_validator
+
+from .base import FrozenModel
+from .package import PackageRef
+
+
+def _check_relative(value: str) -> str:
+    path = PurePosixPath(value)
+    if not value or path.is_absolute() or ".." in path.parts or "\\" in value or "\0" in value:
+        raise ValueError(f"{value!r} is not a safe relative path")
+    return value
+
+
+RelativePath = Annotated[str, AfterValidator(_check_relative)]
+
+
+class Language(StrEnum):
+    PYTHON = "python"
+    JAVASCRIPT = "javascript"
+    TYPESCRIPT = "typescript"
+    MANIFEST = "manifest"
+
+
+class LineRange(FrozenModel):
+    """1-based and inclusive at both ends, as editors show it."""
+
+    start: int = Field(ge=1)
+    end: int = Field(ge=1)
+
+    @model_validator(mode="after")
+    def _check_order(self) -> "LineRange":
+        if self.end < self.start:
+            raise ValueError("line range ends before it starts")
+        return self
+
+
+def split_lines(text: str) -> list[str]:
+    """Split on newlines only.
+
+    str.splitlines() also breaks on form feeds and U+2028, which would shift
+    every later line number away from what an editor shows.
+    """
+    lines = text.split("\n")
+    return lines[:-1] if lines[-1] == "" else lines
+
+
+class SourceFile(FrozenModel):
+    path: RelativePath
+    language: Language
+    text: str
+    sha256: str = Field(pattern=r"^[0-9a-f]{64}$")  # of the original bytes
+    redaction_count: int = Field(default=0, ge=0)
+
+    @field_validator("text")
+    @classmethod
+    def _normalise_newlines(cls, value: str) -> str:
+        return value.replace("\r\n", "\n")
+
+    @property
+    def lines(self) -> list[str]:
+        return split_lines(self.text)
+
+
+class SkipReason(StrEnum):
+    # Left out by policy: analysing these would add noise, not coverage.
+    TEST_CODE = "test_code"
+    TYPE_DECLARATION = "type_declaration"
+    NOT_SOURCE_CODE = "not_source_code"
+    EMPTY = "empty"
+    # Gaps: code or content we would have wanted to look at but did not.
+    BINARY = "binary"
+    MINIFIED = "minified"
+    GENERATED = "generated"
+    VENDORED = "vendored"
+    SENSITIVE = "sensitive"
+    TOO_LARGE = "too_large"
+    UNREADABLE = "unreadable"
+    FILE_LIMIT = "file_limit"
+    CHUNK_LIMIT = "chunk_limit"
+    MODEL_FAILURE = "model_failure"
+
+    @property
+    def is_gap(self) -> bool:
+        return self not in _POLICY_SKIPS
+
+
+_POLICY_SKIPS = {
+    SkipReason.TEST_CODE,
+    SkipReason.TYPE_DECLARATION,
+    SkipReason.NOT_SOURCE_CODE,
+    SkipReason.EMPTY,
+}
+
+
+class SkippedFile(FrozenModel):
+    path: str
+    reason: SkipReason
+    detail: str = ""
+
+
+class SourceInventory(FrozenModel):
+    ref: PackageRef
+    files: tuple[SourceFile, ...]
+    skipped: tuple[SkippedFile, ...] = ()
+
+    def get(self, path: str) -> SourceFile | None:
+        return next((f for f in self.files if f.path == path), None)
+
+
+class SourceChunk(FrozenModel):
+    chunk_id: str = Field(min_length=1)
+    path: RelativePath
+    language: Language
+    start_line: int = Field(ge=1)
+    text: str
+    signals: tuple[str, ...] = ()  # heuristic hints for ordering, never proof
+
+    @property
+    def end_line(self) -> int:
+        return self.start_line + max(len(split_lines(self.text)), 1) - 1
+
+
+class CoverageStatus(StrEnum):
+    COMPLETE = "complete"
+    PARTIAL = "partial"
+    INCONCLUSIVE = "inconclusive"
+
+
+class ScanCoverage(FrozenModel):
+    files_total: int = Field(ge=0)
+    files_analyzed: int = Field(ge=0)
+    chunks_total: int = Field(ge=0)
+    chunks_analyzed: int = Field(ge=0)
+    skipped: tuple[SkippedFile, ...] = ()
+
+    @model_validator(mode="after")
+    def _check_counts(self) -> "ScanCoverage":
+        if self.files_analyzed > self.files_total or self.chunks_analyzed > self.chunks_total:
+            raise ValueError("cannot analyse more files or chunks than exist")
+        return self
+
+    @computed_field
+    @property
+    def status(self) -> CoverageStatus:
+        """INCONCLUSIVE keeps "we looked at nothing" from reading as "nothing found"."""
+        if self.chunks_analyzed == 0:
+            return CoverageStatus.INCONCLUSIVE
+        if self.chunks_analyzed < self.chunks_total or any(s.reason.is_gap for s in self.skipped):
+            return CoverageStatus.PARTIAL
+        return CoverageStatus.COMPLETE
