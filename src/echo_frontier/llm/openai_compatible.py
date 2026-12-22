@@ -7,6 +7,8 @@ from pydantic import SecretStr
 from ..errors import ModelAccessError, ModelError, ModelOutputError, ModelUnavailableError
 from .base import Completion, Sleep, T, parse_answer, real_sleep, with_retries
 
+_FORMATS = ("json_schema", "json_object", "none")
+
 
 class OpenAICompatibleProvider:
     """Any server with an OpenAI-style /chat/completions endpoint, paid for with an API key."""
@@ -31,7 +33,7 @@ class OpenAICompatibleProvider:
             headers={"Authorization": f"Bearer {api_key.get_secret_value()}"},
         )
         # Not every compatible server supports every mode. The first that works is kept.
-        self._formats = ["json_schema", "json_object", "none"]
+        self._format = 0
 
     def complete(self, system: str, user: str, schema: type[T]) -> Completion[T]:
         return with_retries(lambda: self._ask(system, user, schema), self._retries, self._sleep)
@@ -41,6 +43,7 @@ class OpenAICompatibleProvider:
         # Always in the prompt as well, for servers that ignore response_format.
         system = f"{system}\n\nAnswer only with JSON that matches this schema:\n{json.dumps(json_schema)}"
         while True:
+            attempt = self._format
             body: dict[str, Any] = {
                 "model": self._model,
                 "messages": [
@@ -48,17 +51,18 @@ class OpenAICompatibleProvider:
                     {"role": "user", "content": user},
                 ],
             }
-            if self._formats[0] == "json_schema":
+            if _FORMATS[attempt] == "json_schema":
                 body["response_format"] = {
                     "type": "json_schema",
                     "json_schema": {"name": schema.__name__, "schema": json_schema},
                 }
-            elif self._formats[0] == "json_object":
+            elif _FORMATS[attempt] == "json_object":
                 body["response_format"] = {"type": "json_object"}
 
             response = self._post(body)
-            if response.status_code in (400, 422) and len(self._formats) > 1:
-                self._formats.pop(0)
+            if response.status_code in (400, 422) and attempt + 1 < len(_FORMATS):
+                # Not "+= 1": parallel requests can fail together and would skip a mode.
+                self._format = max(self._format, attempt + 1)
                 continue
             if response.status_code != 200:
                 raise _problem(response.status_code)

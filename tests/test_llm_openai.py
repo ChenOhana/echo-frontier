@@ -62,6 +62,28 @@ def test_falls_back_when_the_server_lacks_structured_output():
     assert formats == ["json_schema", "json_object", None, None]
 
 
+def test_requests_that_fail_together_do_not_skip_a_format():
+    """Two parallel requests both learn that json_schema is refused."""
+    api = Api(reply())
+    provider = api.provider()
+
+    def refuse_schema(request):
+        body = json.loads(request.content)
+        kind = body.get("response_format", {}).get("type")
+        api.requests.append((request, body))
+        if kind == "json_schema":
+            if len(api.requests) == 1:
+                provider.complete("s", "u", Answer)  # the other request, finishing first
+            return httpx.Response(400)
+        return reply()
+
+    api._answer = refuse_schema
+    provider = api.provider()
+    provider.complete("s", "u", Answer)
+    formats = [body.get("response_format", {}).get("type") for _, body in api.requests]
+    assert formats == ["json_schema", "json_schema", "json_object", "json_object"]
+
+
 def test_accepts_fenced_json():
     assert Api(reply('```json\n{"value": 3}\n```')).ask().value.value == 3
 
