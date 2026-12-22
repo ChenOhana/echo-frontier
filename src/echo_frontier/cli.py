@@ -1,3 +1,4 @@
+from collections import Counter
 from typing import Annotated, NoReturn
 
 import typer
@@ -7,10 +8,13 @@ from . import __version__
 from .config import Limits, LLMSettings
 from .errors import ConfigError, EchoFrontierError
 from .models.package import Ecosystem, PackageRef
-from .orchestrator import open_package
+from .models.source import CoverageStatus
+from .orchestrator import load_source
+from .source_analysis import measure_coverage
 
 EXIT_FAILURE = 1
 EXIT_USAGE = 2
+_SHOWN_CHUNKS = 8
 
 app = typer.Typer(
     no_args_is_help=True,
@@ -25,6 +29,8 @@ PackageOption = Annotated[str, typer.Option("--package", "-p", help="Exact packa
 VersionOption = Annotated[
     str, typer.Option("--version", "-v", help="Exact version. Tags and ranges are refused.")
 ]
+MaxFilesOption = Annotated[int, typer.Option(min=1, help="Most source files to analyse.")]
+MaxChunksOption = Annotated[int, typer.Option(min=1, help="Most chunks to analyse.")]
 
 
 def _fail(message: str, code: int) -> NoReturn:
@@ -69,29 +75,56 @@ def scan(ecosystem: EcosystemOption, package: PackageOption, version: VersionOpt
 
 
 @app.command()
-def inspect(ecosystem: EcosystemOption, package: PackageOption, version: VersionOption) -> None:
-    """Download and unpack a package without running it or calling a model."""
+def inspect(
+    ecosystem: EcosystemOption,
+    package: PackageOption,
+    version: VersionOption,
+    max_files: MaxFilesOption = Limits().max_files,
+    max_chunks: MaxChunksOption = Limits().max_chunks,
+) -> None:
+    """Show what a scan would read and skip, without calling a model."""
     ref = _package_ref(ecosystem, package, version)
     try:
-        with open_package(ref, Limits()) as (artifact, extracted):
-            meta = artifact.metadata
-            digest = artifact.registry_digest_algorithm
-            _row("Requested", str(ref))
-            _row("Resolved", f"{meta.resolved_name} {meta.resolved_version}")
-            if meta.withdrawn_reason:
-                _row("Warning", f"deprecated or yanked: {meta.withdrawn_reason}")
-            _row("Artifact", f"{artifact.filename} ({artifact.kind}, {artifact.size_bytes:,} bytes)")
-            _row("SHA-256", artifact.sha256)
-            _row("Registry hash", f"matches ({digest})" if digest else "NOT PUBLISHED")
-            _row("Extracted", f"{len(extracted.files):,} files")
-            _row("Skipped", f"{len(extracted.skipped):,} unsafe entries")
-            for skipped in extracted.skipped[:10]:
-                _row("", f"{skipped.path} ({skipped.reason})")
-            if len(extracted.skipped) > 10:
-                _row("", f"... and {len(extracted.skipped) - 10:,} more")
+        artifact, source = load_source(ref, Limits(max_files=max_files, max_chunks=max_chunks))
     except EchoFrontierError as error:
         _fail(str(error), EXIT_FAILURE)
-    typer.echo("\nNo package code was run, and the files have been deleted.")
+
+    meta = artifact.metadata
+    digest = artifact.registry_digest_algorithm
+    _row("Requested", str(ref))
+    _row("Resolved", f"{meta.resolved_name} {meta.resolved_version}")
+    if meta.withdrawn_reason:
+        _row("Warning", f"deprecated or yanked: {meta.withdrawn_reason}")
+    _row("Artifact", f"{artifact.filename} ({artifact.kind}, {artifact.size_bytes:,} bytes)")
+    _row("SHA-256", artifact.sha256)
+    _row("Registry hash", f"matches ({digest})" if digest else "NOT PUBLISHED")
+
+    coverage = measure_coverage(source, [chunk.chunk_id for chunk in source.chunks])
+    typer.echo("\nA scan would cover")
+    _row("  Files", f"{coverage.files_analyzed:,} of {coverage.files_total:,} readable source files "
+                    f"({coverage.files_in_package:,} files in the package)")  # fmt: skip
+    _row("  Chunks", f"{coverage.chunks_analyzed:,} of {coverage.chunks_total:,}")
+    share = coverage.lines_analyzed / coverage.lines_total if coverage.lines_total else 0
+    # Rounded down, so that an incomplete scan never shows as 100%.
+    _row("  Lines", f"{coverage.lines_analyzed:,} of {coverage.lines_total:,} ({int(share * 100)}%)")
+    if coverage.files_unread:
+        _row("  Unread", f"{coverage.files_unread:,} more files, not counted above (see gaps)")
+    _row("  Status", coverage.status)
+    if coverage.status is CoverageStatus.INCONCLUSIVE:
+        _row("", "No readable source. This would say nothing about the package's safety.")
+
+    if coverage.skipped:
+        typer.echo("\nSkipped files")
+        counts = Counter(skip.reason for skip in coverage.skipped)
+        for reason, count in counts.most_common():
+            _row(f"  {count:,}", f"{reason.replace('_', ' ')}{' (gap)' if reason.is_gap else ''}")
+
+    if source.chunks:
+        typer.echo("\nRead first")
+        for chunk in source.chunks[:_SHOWN_CHUNKS]:
+            signals = ", ".join(chunk.signals[:4]).replace("_", " ") or "no signals"
+            _row("", f"{chunk.path}:{chunk.start_line}-{chunk.end_line} ({signals})")
+    typer.echo("\nNo package code was run, no model was called, and nothing was kept on disk.")
 
 
 @app.command()

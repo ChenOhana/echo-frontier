@@ -53,11 +53,31 @@ INSPECT = ["inspect", "-e", "npm", "-p", "synthetic-pkg", "-v", "1.0.0"]
 
 
 def test_inspect_describes_the_package(served):
-    served(tgz(member("package/a.js", b"x"), member("package/l", type=SYMTYPE, linkname="/")))
+    risky = b"require('child_process').exec(cmd)\n"
+    served(tgz(member("package/a.js", risky), member("package/l", type=SYMTYPE, linkname="/")))
     result = runner.invoke(app, INSPECT)
     assert result.exit_code == 0
-    for text in ("matches (sha512)", "1 files", "l (link_or_special)", "No package code was run"):
+    for text in (
+        "matches (sha512)",
+        "1 of 1 readable source files (2 files in the package)",
+        "1 more files, not counted above",
+        "partial",
+        "link or special (gap)",
+        "a.js:1-1 (process execution)",
+    ):
         assert text in result.output
+
+
+def test_inspect_limits_can_be_changed(served):
+    served(tgz(member("package/a.js", b"x()\n"), member("package/b.js", b"y()\n")))
+    assert "1 of 2 readable source files" in runner.invoke(app, [*INSPECT, "--max-files", "1"]).output
+
+
+def test_inspect_does_not_present_an_unreadable_package_as_safe(served):
+    served(tgz(member("package/a.min.js", b"x()\n")))
+    output = runner.invoke(app, INSPECT).output
+    assert "inconclusive" in output
+    assert "nothing about the package's safety" in output
 
 
 def test_inspect_does_not_print_control_characters(served):
