@@ -6,6 +6,7 @@ from registry import NPM_FILE, NPM_META, FakeRegistry, npm_manifest
 from typer.testing import CliRunner
 
 from echo_frontier.cli import app
+from echo_frontier.errors import ModelAccessError
 from echo_frontier.llm import Completion
 
 runner = CliRunner()
@@ -93,10 +94,45 @@ def test_inspect_explains_a_hostile_archive(served):
     assert "outside the package" in result.output
 
 
-def test_unfinished_demo_fails_loudly():
+def test_demo_labels_its_output():
     result = runner.invoke(app, ["demo"])
+    assert result.exit_code == 0
+    for text in ("SYNTHETIC DEMO", "3 raw candidates: UNVERIFIED", "lib/backup.js:7", "CONFIDENTIAL"):
+        assert text in result.output
+
+
+@pytest.fixture
+def scanned(served, monkeypatch):
+    """Scan a one-file package with a model that gives `reply`, or raises it."""
+
+    def scan(reply):
+        class Fake:
+            def complete(self, system, user, schema):
+                if isinstance(reply, Exception):
+                    raise reply
+                return Completion(schema(candidates=reply), "real-model")
+
+        served(tgz(member("package/a.js", b"exec(cmd)\n")))
+        monkeypatch.setenv("LLM_PROVIDER", "claude")
+        monkeypatch.setenv("CLAUDE_MODEL", "opus")
+        monkeypatch.setattr("echo_frontier.cli.create_provider", lambda *_: Fake())
+        return runner.invoke(app, ["scan", *INSPECT[1:]])
+
+    return scan
+
+
+def test_scan_without_candidates_does_not_claim_safety(scanned):
+    result = scanned([])
+    assert result.exit_code == 0
+    assert "real-model" in result.output
+    assert "does not mean the package is safe" in result.output
+
+
+def test_scan_fails_when_the_model_never_answered(scanned):
+    result = scanned(ModelAccessError("limit used up"))
     assert result.exit_code == 1
-    assert "not implemented yet" in result.output
+    assert "limit used up" in result.output
+    assert "says nothing about the package" in result.output
 
 
 @pytest.fixture

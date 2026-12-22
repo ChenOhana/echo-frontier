@@ -9,8 +9,8 @@ from .config import Limits, LLMSettings
 from .errors import ConfigError, EchoFrontierError
 from .llm import create_provider
 from .models.package import Ecosystem, PackageRef
-from .models.source import CoverageStatus
-from .orchestrator import load_source
+from .models.source import CoverageStatus, ScanCoverage
+from .orchestrator import ScanResult, load_source, scan_demo, scan_package
 from .source_analysis import measure_coverage
 
 EXIT_FAILURE = 1
@@ -68,11 +68,24 @@ def _live_settings() -> LLMSettings:
 
 
 @app.command()
-def scan(ecosystem: EcosystemOption, package: PackageOption, version: VersionOption) -> None:
+def scan(
+    ecosystem: EcosystemOption,
+    package: PackageOption,
+    version: VersionOption,
+    max_files: MaxFilesOption = Limits().max_files,
+    max_chunks: MaxChunksOption = Limits().max_chunks,
+) -> None:
     """Scan one package version with a live model. Needs an API key or a Claude login."""
     ref = _package_ref(ecosystem, package, version)
-    _live_settings()
-    _fail(f"scanning {ref} is not implemented yet", EXIT_FAILURE)
+    settings = _live_settings()
+    limits = Limits(max_files=max_files, max_chunks=max_chunks)
+    typer.echo(f"Scanning {ref} with {settings.model}. Large packages take several minutes.\n")
+    try:
+        llm = create_provider(settings, settings.model)
+        result = scan_package(ref, limits, llm, settings.llm_concurrency)
+    except EchoFrontierError as error:
+        _fail(str(error), EXIT_FAILURE)
+    _print_scan(result)
 
 
 @app.command()
@@ -102,6 +115,17 @@ def inspect(
 
     coverage = measure_coverage(source, [chunk.chunk_id for chunk in source.chunks])
     typer.echo("\nA scan would cover")
+    _print_coverage(coverage)
+
+    if source.chunks:
+        typer.echo("\nRead first")
+        for chunk in source.chunks[:_SHOWN_CHUNKS]:
+            signals = ", ".join(chunk.signals[:4]).replace("_", " ") or "no signals"
+            _row("", f"{chunk.path}:{chunk.start_line}-{chunk.end_line} ({signals})")
+    typer.echo("\nNo package code was run, no model was called, and nothing was kept on disk.")
+
+
+def _print_coverage(coverage: ScanCoverage) -> None:
     _row("  Files", f"{coverage.files_analyzed:,} of {coverage.files_total:,} readable source files "
                     f"({coverage.files_in_package:,} files in the package)")  # fmt: skip
     _row("  Chunks", f"{coverage.chunks_analyzed:,} of {coverage.chunks_total:,}")
@@ -120,18 +144,42 @@ def inspect(
         for reason, count in counts.most_common():
             _row(f"  {count:,}", f"{reason.replace('_', ' ')}{' (gap)' if reason.is_gap else ''}")
 
-    if source.chunks:
-        typer.echo("\nRead first")
-        for chunk in source.chunks[:_SHOWN_CHUNKS]:
-            signals = ", ".join(chunk.signals[:4]).replace("_", " ") or "no signals"
-            _row("", f"{chunk.path}:{chunk.start_line}-{chunk.end_line} ({signals})")
-    typer.echo("\nNo package code was run, no model was called, and nothing was kept on disk.")
+
+def _print_scan(result: ScanResult) -> None:
+    """Show raw candidates. Exits non-zero if nothing was analysed, so it cannot pass as clean."""
+    discovery = result.discovery
+    _row("Package", str(result.artifact.ref))
+    _row("Model", ", ".join(discovery.models) or "none answered")
+    typer.echo("\nCoverage")
+    _print_coverage(result.coverage)
+    for error in discovery.errors:
+        _row("  Problem", error)
+
+    if result.coverage.status is CoverageStatus.INCONCLUSIVE:
+        _fail("nothing was analysed, so this scan says nothing about the package", EXIT_FAILURE)
+    if not discovery.candidates:
+        typer.echo("\nNo candidates were reported. That does not mean the package is safe.")
+        return
+    typer.echo(f"\n{len(discovery.candidates)} raw candidates: UNVERIFIED, evidence not checked yet")
+    for candidate in discovery.candidates:
+        typer.echo("")
+        _row(candidate.candidate_id, candidate.title)
+        _row("  Claim", f"{candidate.severity} {candidate.family.replace('_', ' ')}")
+        _row("  Input", candidate.attacker_input)
+        _row("  Operation", candidate.sensitive_operation)
+        for item in candidate.evidence:
+            place = f"{item.path}:{item.lines.start}" if item.lines else "NO SUCH LINES"
+            _row(f"  {item.role.capitalize()}", f"{place}  {item.quote}")
+        for doubt in candidate.false_positive_considerations:
+            _row("  Doubt", doubt)
+    typer.echo("\nCONFIDENTIAL: do not publish or forward. Nothing was saved.")
 
 
 @app.command()
 def demo() -> None:
-    """Run the full pipeline offline on a synthetic package. Needs no API key."""
-    _fail("the offline demo is not implemented yet", EXIT_FAILURE)
+    """Run the pipeline offline on a synthetic package. Needs no API key."""
+    typer.echo("SYNTHETIC DEMO: invented package, scripted model answers, no network.\n")
+    _print_scan(scan_demo(Limits()))
 
 
 class _Probe(BaseModel):
