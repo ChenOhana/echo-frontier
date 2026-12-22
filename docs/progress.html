@@ -4,105 +4,186 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
 <title>Echo Frontier progress</title>
-<meta name="claude:search" content="Progress page for the Echo Frontier prototype, a tool that flags candidate vulnerabilities in npm and PyPI packages. Shows ten build phases, which are built, which is next, what each contains and how it is demonstrated, plus the scan pipeline. A minimal white and teal roadmap or status tracker.">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Libre+Caslon+Text&display=swap">
+<meta name="claude:search" content="Progress page for the Echo Frontier prototype, a tool that flags candidate vulnerabilities in npm and PyPI packages. A large pipeline flow graph on deep teal lights up each stage as it is built. Below are two decision flows and a card for each of the ten build phases. A roadmap, status tracker or architecture diagram.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#0d1416);--ink:light-dark(#14161a,#e9eeee);--soft:light-dark(#5a6166,#9fabad);--rule:light-dark(#d5d9da,#2b3639);--teal:light-dark(#0b5d63,#6cc5cb);--on:light-dark(#fff,#0d1416);--empty:light-dark(#edf0f0,#1a2427)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0c1517);--ink:light-dark(#10201f,#e8efee);--soft:light-dark(#50605f,#a3b3b2);--rule:light-dark(#cfd9d8,#2b3b3c);--card:light-dark(#fff,#132022);--teal:#0b4a50;--deep:#07343a;--coral:#ff7d5c;--kraft:#e9bf85;--band:light-dark(#efcd9b,#3a2d1a);--bandcard:light-dark(#fff8ec,#241c10)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
-main,footer{max-width:1120px;margin:auto;padding:0 max(5vw,16px)}
-h1,h2,h3{font-family:"Libre Caslon Text",Georgia,serif;font-weight:400;line-height:1.15;margin:0;text-wrap:balance}
-h1{font-size:clamp(32px,5.4vw,52px);line-height:1.05;max-width:17ch}
-h2{font-size:clamp(24px,3vw,32px)}
-h3{font-size:21px}
-p{margin:0;max-width:66ch}
-ol,ul{list-style:none;margin:0;padding:0}
-section{padding-block:clamp(36px,5vw,64px)}
-section+section{border-top:1px solid var(--rule)}
-.lead{color:var(--soft);margin-top:18px}
-#track{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;margin-top:clamp(28px,4vw,44px)}
-#track a{display:flex;flex-direction:column;justify-content:space-between;height:clamp(120px,17vw,184px);padding:12px;background:var(--empty);color:var(--soft);text-decoration:none;font-size:13px;line-height:1.3}
-#track b{font:400 clamp(24px,3vw,36px)/1 "Libre Caslon Text",Georgia,serif}
-#track .built a{background:var(--teal);color:var(--on)}
-#track .next a{background:none;box-shadow:inset 0 0 0 2px var(--teal);color:var(--ink)}
-a:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
-.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin-top:28px}
-.facts b{display:block;font:400 clamp(24px,3.4vw,34px)/1.2 "Libre Caslon Text",Georgia,serif;color:var(--teal)}
-.facts span{font-size:14px;color:var(--soft)}
-#phases{margin-top:20px}
-#phases li.phase{display:grid;grid-template-columns:64px minmax(0,5fr) minmax(0,6fr);gap:8px 24px;padding-block:28px;border-top:1px solid var(--rule);scroll-margin-top:12px}
-.phase>b{font:400 40px/1 "Libre Caslon Text",Georgia,serif;color:var(--soft)}
-.phase.built>b,.phase.next>b{color:var(--teal)}
-.state{display:inline-block;margin-top:12px;font-size:14px;font-weight:600;color:var(--soft)}
-.built .state,.next .state{color:var(--teal)}
-.phase p{color:var(--soft);margin-top:8px}
-.phase ul li{padding-block:5px;padding-left:18px;position:relative}
-.phase ul li::before{content:"";position:absolute;left:0;top:14px;width:7px;height:7px;box-shadow:inset 0 0 0 1.5px var(--soft)}
-.phase.built ul li::before{background:var(--teal);box-shadow:none}
-.phase .proof{font-size:14px;margin-top:12px}
-#flow{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;margin-top:28px}
-#flow li{border-top:4px solid var(--rule);padding:12px 8px 0 0;font-size:14px;line-height:1.4;color:var(--soft)}
-#flow li.ai{border-color:var(--teal)}
-#flow strong{display:block;color:var(--ink);font-size:15px}
-footer{padding-block:24px 48px;color:var(--soft);font-size:14px}
-@media(max-width:760px){
-#track{grid-template-columns:repeat(5,minmax(0,1fr))}
-#track a{height:92px;padding:9px}#track span{display:none}
-#phases li.phase{grid-template-columns:44px minmax(0,1fr)}.phase>b{font-size:30px}.phase>div:last-child{grid-column:2}
-#flow{grid-template-columns:1fr;gap:0}#flow li{border-top:0;border-left:4px solid var(--rule);padding:9px 0 9px 14px}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.big{font-stretch:114%;font-weight:800;line-height:1.05;margin:0;letter-spacing:-.01em;text-wrap:balance}
+h1{font-size:clamp(34px,5vw,52px)}h2{font-size:clamp(27px,3.4vw,38px)}h3{font-size:22px;line-height:1.15}
+p{margin:0;max-width:64ch}ol,ul{list-style:none;margin:0;padding:0}figure{margin:0}
+.band{padding:clamp(36px,5vw,72px) max(5vw,16px)}.in{max-width:1200px;margin:auto}
+
+.hero{background:linear-gradient(168deg,#0f5a5f,#07343a 72%);color:#fff;position:relative;overflow:hidden;padding-bottom:clamp(24px,3vw,44px)}
+.hero::before,.hero::after{content:"";position:absolute;inset:0;background:#fff;opacity:.035;clip-path:polygon(56% 0,100% 0,100% 62%)}
+.hero::after{background:#000;opacity:.13;clip-path:polygon(0 58%,46% 100%,0 100%)}
+.hero .in{position:relative;z-index:1}
+.top{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:28px 56px;align-items:end}
+.top p{margin-top:16px;color:#cfe3e1}
+.big{font-size:clamp(40px,5.4vw,60px)}.big small{font-size:.42em;font-weight:600;letter-spacing:0;color:#cfe3e1}
+#bar{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;margin:14px 0 12px}
+#bar i{height:16px;background:#ffffff24;transform:skewX(-14deg)}
+#bar .built{background:linear-gradient(#fff,#d5e6e4);box-shadow:0 4px 0 #04252a}#bar .next{background:none;box-shadow:inset 0 0 0 2px var(--coral)}
+.stats{font-size:15px;color:#cfe3e1}
+figure svg{display:block;width:100%;height:auto;margin-top:clamp(20px,3vw,36px)}
+#tall{display:none;max-width:420px;margin-inline:auto}
+figcaption{color:#cfe3e1;font-size:15px;max-width:72ch;margin-top:12px}
+
+svg text{font-family:Archivo,system-ui,sans-serif;fill:#d6e7e5;font-size:14px}
+svg .t{font-size:19px;font-weight:800;font-stretch:108%}svg .s{font-size:14px}svg .p{font-size:13px;font-weight:600}
+#wide .on .face{fill:url(#wface)}#tall .on .face{fill:url(#nface)}.on .side{fill:#8fb3b1}.on text{fill:#0a2c30}
+.off .face,.next .face{fill:#0d484e;stroke:#5f9394;stroke-width:1.5}.off .side,.next .side{fill:#052a2f}
+.next .face{stroke:#fff;stroke-width:3}.next text{fill:#fff}
+.ai .face{stroke:var(--coral);stroke-width:2.5}.ai .p,.ai .t{fill:var(--coral)}
+#wide .on.ai .face,#tall .on.ai .face{fill:var(--coral)}.on.ai .side{fill:#b34a30}.on.ai text{fill:#2b0d05}
+.drop{fill:#021d21;opacity:.45}
+.wire{fill:none;stroke:#6fa3a3;stroke-width:2;stroke-dasharray:6 6}
+.wire.lit{stroke:#fff;stroke-width:3;stroke-dasharray:none}
+.pulse{fill:none;stroke:var(--coral);stroke-width:7;stroke-linecap:round;stroke-dasharray:.1 34;animation:go 1.6s linear infinite}
+@keyframes go{to{stroke-dashoffset:-34.1}}
+@media(prefers-reduced-motion:reduce){.pulse{animation:none}}
+
+.two{background:var(--band)}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(28px,4vw,56px);margin-top:32px}
+.pair header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 16px;margin-bottom:18px}
+.pair header span{font-size:14px;font-weight:600}
+.ladder li{display:grid;grid-template-columns:minmax(0,1fr) 58px minmax(0,1fr);align-items:center;padding-bottom:34px;position:relative}
+.ladder li::before{content:"";position:absolute;left:32px;bottom:0;top:0;border-left:3px solid var(--ink)}
+.ladder li:not(:last-child)::after{content:"no";position:absolute;left:42px;bottom:6px;font-size:14px;font-weight:600}
+.ladder li>*{position:relative;padding:13px 15px;font-size:15px;line-height:1.35}
+.ladder b{background:var(--bandcard);font-weight:600;box-shadow:0 6px 0 #0000002e}
+.ladder i{height:40px;padding:0;font-style:normal;font-size:14px;font-weight:600;text-align:center}
+.ladder i::before{content:"";position:absolute;left:0;right:9px;top:20px;border-top:3px solid var(--ink)}
+.ladder i::after{content:"";position:absolute;right:1px;top:14.5px;border:7px solid transparent;border-left:10px solid var(--ink);border-right:0}
+.ladder i span{position:absolute;inset:-5px 8px auto 0}
+.ladder em{font-style:normal;font-weight:600;background:var(--teal);color:#fff;box-shadow:0 6px 0 var(--deep)}
+.ladder em.stop{background:#b63a1c;box-shadow:0 6px 0 #7a220d}
+.ladder .end{display:block;padding:0}.ladder .end::before{display:none}
+.ladder .end b{display:block;background:var(--ink);color:var(--bg)}
+
+#phases{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px;margin-top:32px}
+#phases li.phase{position:relative;overflow:hidden;padding:26px 26px 24px;background:var(--card);border:1.5px solid var(--rule)}
+.phase>b{position:absolute;right:14px;top:-14px;font-size:132px;line-height:1;font-weight:800;font-stretch:120%;color:var(--ink);opacity:.07}
+.phase h3,.phase p{padding-right:84px}
+.phase p{margin-top:8px;color:var(--soft)}
+.state{display:inline-block;font-size:14px;font-weight:600;color:var(--soft);margin-bottom:10px}
+.phase ul{margin-top:16px;display:grid;gap:7px}
+.phase ul li{padding-left:26px;position:relative}
+.phase ul li::before{content:"";position:absolute;left:0;top:5px;width:14px;height:14px;box-shadow:inset 0 0 0 1.5px var(--soft)}
+.phase .proof{padding:14px 0 0;margin-top:16px;border-top:1.5px solid var(--rule);font-size:15px}
+#phases li.built{background:linear-gradient(160deg,#0f5a5f,#083d43);color:#fff;border:0;box-shadow:0 10px 0 #052a2f}
+.built>b{color:#fff;opacity:.14}.built p,.built .state{color:#cfe3e1}.built .proof{border-color:#ffffff33}
+.built ul li::before{box-shadow:none;background:#fff;clip-path:polygon(0 52%,15% 37%,38% 60%,85% 10%,100% 25%,38% 90%)}
+#phases li.next{border:3px solid var(--coral);box-shadow:0 10px 0 #ff7d5c55}
+.next .state{color:light-dark(#b63a1c,#ff9a80)}
+footer{padding:0 max(5vw,16px) 48px;color:var(--soft);font-size:15px}
+@media(max-width:820px){
+.top,.pair,#phases{grid-template-columns:minmax(0,1fr)}
+#wide{display:none}#tall{display:block}
+.ladder li{grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr)}.ladder li>*{padding:11px;font-size:14px}.ladder i{padding:0}
 }
 </style>
 </head>
 <body>
-<main>
-<section>
-<h1 id="headline"></h1>
-<p class="lead">Echo Frontier downloads one npm or PyPI package version, asks an AI model to flag possible vulnerabilities, checks the evidence, and ranks what is left for a human to review. It is built in ten phases, each approved before the next one starts.</p>
-<ol id="track"></ol>
-<div class="facts">
-<div><b id="count"></b><span>phases built</span></div>
-<div><b>181</b><span>tests passing</span></div>
-<div><b>3.11–3.14</b><span>Python versions tested</span></div>
+<header class="hero band"><div class="in">
+<div class="top">
+<div><h1 id="headline"></h1><p id="lead"></p></div>
+<div><div class="big"><span id="count"></span> <small>phases built</small></div><div id="bar" aria-hidden="true"></div><div class="stats" id="stats"></div></div>
 </div>
-</section>
-<section>
+<figure>
+<svg id="wide" viewBox="24 22 1190 540" role="img" aria-label="Flow graph of a scan. A package is downloaded, extracted, prepared, sent to an AI model, validated, optionally reviewed by a different AI model, scored and reported to a human. Built stages are lit."></svg>
+<svg id="tall" viewBox="0 0 380 1330" role="img" aria-label="The same scan flow drawn from top to bottom. Built stages are lit."></svg>
+<figcaption>Stages light up as they are built. Only the two coral stages use an AI model. Ordinary code decides whether evidence is real, how a finding ranks and what a customer sees, and a human makes the final call.</figcaption>
+</figure>
+</div></header>
+
+<section class="band two"><div class="in">
+<h2>Two checks decide what gets through</h2>
+<div class="pair">
+<div><header><h3>Each file in a downloaded archive</h3><span id="s-a"></span></header><ol class="ladder" id="ladder-a"></ol></div>
+<div><header><h3>Each claim the AI makes</h3><span id="s-b"></span></header><ol class="ladder" id="ladder-b"></ol></div>
+</div>
+</div></section>
+
+<section class="band"><div class="in">
 <h2>What each phase contains</h2>
 <ol id="phases"></ol>
-</section>
-<section>
-<h2>How a scan will work</h2>
-<p class="lead">Only the two steps marked in colour call an AI model. Ordinary code decides whether evidence is real, how a finding scores and what a customer sees.</p>
-<ol id="flow"></ol>
-</section>
-</main>
-<footer>Updated 22 December 2026, after phase 2 and before approval of phase 3.</footer>
+</div></section>
+<footer><div class="in" id="updated"></div></footer>
+
 <script>
 {
-// To update: change BUILT, the test count, the headline and the footer date.
+// To update after a phase: change these six values. Everything else follows from BUILT.
 const BUILT = 3; // phases 0 to BUILT-1 are built; phase BUILT is next
-const HEADLINE = "Real packages now open safely. Choosing what to analyse is next.";
+const TESTS = 181;
+const HEADLINE = "Real packages now open safely";
+const LEAD = "Echo Frontier downloads an npm or PyPI package, asks an AI model to flag possible vulnerabilities, checks the evidence and ranks what is left for a human. Next: choosing which source code the model should read.";
+const PYTHON = "3.11 to 3.14";
+const UPDATED = "Updated 22 December 2026. Phase 3 is waiting for approval.";
+
 const phases = [
- ["Architecture","Agree on the design before writing code.",["Assignment requirements","Component boundaries and data flow","Checks against the live registries","Implementation plan"],"The architecture and plan documents"],
- ["Foundation","Define the data that every component shares.",["Models for packages, source, findings, scores, advisories and reports","Settings and scan limits","Command-line skeleton","uv and pip support"],"Run the tests and the command-line help"],
- ["Download and extraction","Fetch the exact version and open it safely, without running any of it.",["npm and PyPI downloads","SHA-256 and registry hash checks","Protection against malicious archives","Size and file-count limits"],"Inspect real packages, and refuse hostile archives"],
- ["Source preparation","Decide what the model reads, and record what it does not.",["Source file filtering","Secret redaction","Chunks with exact line numbers","Coverage added to the inspect command"],"Inspect a package without calling a model"],
- ["AI discovery","Ask the model for structured candidates, and treat package code as untrusted.",["OpenAI-compatible connection","Offline mock model","Discovery prompt and checked output","Synthetic demo package"],"Run the demo offline to see raw candidates"],
- ["Evidence and review","Challenge every candidate before anyone relies on it.",["Quote and line checks against the real source","Rejection of invented references","Duplicate merging","Optional review by a different model"],"The demo catches a fabricated reference and a false positive"],
- ["Scoring","Put the best-supported findings first.",["Severity, reachability and confidence, scored separately","Priority ranking","Watchlist for weak but serious candidates"],"The demo shows both queues with reasons"],
- ["Advisories and reports","Explain the results without exposing the vulnerability.",["Customer advisory drafts","JSON and Markdown reports","Coverage and limitations"],"Open the generated report"],
- ["Full scan","Connect everything and handle failures clearly.",["Pipeline orchestrator","Live scan command","Handling of incomplete scans","End-to-end tests"],"Scan a real package with a live model"],
- ["Submission","Prove that someone else can run it.",["One-page product design","Agent setup file","AI tools note","Clean-machine test"],"Follow the setup file from an empty folder"]
+ ["Architecture","Agree on the design before writing code.",["Assignment requirements","Component boundaries and data flow","Checks against the live registries","Implementation plan"],"the architecture and plan documents"],
+ ["Foundation","Define the data that every component shares.",["Models for packages, findings, scores and reports","Settings and scan limits","Command-line skeleton","uv and pip support"],"running the tests and the command-line help"],
+ ["Download and extraction","Fetch the exact version and open it safely, without running any of it.",["npm and PyPI downloads","SHA-256 and registry hash checks","Protection against hostile archives","Size and file-count limits"],"inspecting real packages and refusing hostile archives"],
+ ["Source preparation","Decide what the model reads, and record what it does not.",["Source file filtering","Secret redaction","Chunks with exact line numbers","Coverage added to the inspect command"],"inspecting a package without calling a model"],
+ ["AI discovery","Ask for structured candidates, and treat package code as untrusted.",["OpenAI-compatible connection","Offline mock model","Discovery prompt and checked output","Synthetic demo package"],"running the demo offline to see raw candidates"],
+ ["Evidence and review","Challenge every candidate before anyone relies on it.",["Quote and line checks against the real source","Rejection of invented references","Duplicate merging","Optional review by a different model"],"a demo that catches a fabricated reference and a false positive"],
+ ["Scoring","Put the best-supported findings first.",["Severity, reachability and confidence scored separately","Priority ranking","Watchlist for weak but serious candidates","A written reason for every score"],"a demo with both queues and their reasons"],
+ ["Advisories and reports","Explain the results without exposing the vulnerability.",["Customer advisory drafts","JSON and Markdown reports","Coverage and limitations","Confidentiality warnings"],"opening the generated report"],
+ ["Full scan","Connect everything and handle failures clearly.",["Pipeline orchestrator","Live scan command","Handling of incomplete scans","End-to-end tests"],"scanning a real package with a live model"],
+ ["Submission","Prove that someone else can run it.",["One-page product design","Agent setup file","AI tools note","Clean-machine test"],"following the setup file from an empty folder"]
 ];
-const flow = [["Download","Exact version"],["Extract","Safely, never run"],["Prepare","Filter and chunk"],["Discover","AI model",1],["Validate","Check every quote"],["Review","Different AI model, optional",1],["Score","Rank or watchlist"],["Report","Local files only"]];
 const cls = i => i < BUILT ? "built" : i === BUILT ? "next" : "later";
 const state = i => i < BUILT ? "Built" : i === BUILT ? "Next, awaiting approval" : "Planned";
-const put = (id, html) => document.getElementById(id).innerHTML = html;
-put("headline", HEADLINE);
-put("count", `${BUILT} of ${phases.length}`);
-put("track", phases.map(([t], i) => `<li class="${cls(i)}"><a href="#phase-${i}" aria-label="Phase ${i}: ${t}. ${state(i)}"><b>${i}</b><span>${t}</span></a></li>`).join(""));
-put("phases", phases.map(([t, why, parts, proof], i) => `<li class="phase ${cls(i)}" id="phase-${i}"><b>${i}</b><div><h3>${t}</h3><p>${why}</p><span class="state">${state(i)}</span></div><div><ul>${parts.map(p => `<li>${p}</li>`).join("")}</ul><p class="proof">Shown by: ${proof}</p></div></li>`).join(""));
-put("flow", flow.map(([t, d, ai]) => `<li${ai ? ' class="ai"' : ""}><strong>${t}</strong>${d}</li>`).join(""));
+const $ = id => document.getElementById(id);
+$("headline").textContent = HEADLINE; $("lead").textContent = LEAD; $("updated").textContent = UPDATED;
+$("count").textContent = `${BUILT} of ${phases.length}`;
+$("stats").textContent = `${TESTS} tests passing on Python ${PYTHON}`;
+$("bar").innerHTML = phases.map((_, i) => `<i class="${cls(i)}"></i>`).join("");
+$("phases").innerHTML = phases.map(([t, why, parts, proof], i) => `<li class="phase ${cls(i)}" id="phase-${i}"><b aria-hidden="true">${i}</b><span class="state">Phase ${i}: ${state(i)}</span><h3>${t}</h3><p>${why}</p><ul>${parts.map(p => `<li>${p}</li>`).join("")}</ul><p class="proof">Shown by ${proof}</p></li>`).join("");
+
+const ladder = (id, steps, end) => $(id).innerHTML = steps.map(([q, out, stop]) => `<li><b>${q}</b><i><span>yes</span></i><em${stop ? ' class="stop"' : ""}>${out}</em></li>`).join("") + `<li class="end"><b>${end}</b></li>`;
+ladder("ladder-a", [["Does its path leave the package folder?","Refuse the whole archive",1],["Is it a link, a device or an unsafe name?","Skip it and record why"],["Does it exceed the size limits?","Refuse the whole archive",1]], "Save as a plain file that can never run");
+ladder("ladder-b", [["Is the quoted code missing from the source?","Remove it and keep the reason",1],["Did a different AI model reject it?","Remove it and show the disagreement",1],["Is confidence below 40?","Move it to the watchlist"]], "Rank it for human review, still unverified");
+$("s-a").textContent = BUILT > 2 ? "Built in phase 2" : "Planned for phase 2";
+$("s-b").textContent = BUILT > 6 ? "Built in phases 5 and 6" : "Planned for phases 5 and 6";
+
+// Flow graph: [name, subtitle, phase, uses AI, wide x, wide y]
+const nodes = [["Download","Hash checked",2,0,350,150],["Extract","Never executed",2,0,600,150],["Prepare","Filter and chunk",3,0,850,150],["Discover","AI model",4,1,1110,150],["Validate","Check each quote",5,0,1110,370],["Review","Different AI model",5,1,850,370],["Score","Rank by evidence",6,0,600,370],["Report","Stays on disk",7,0,350,370]];
+const txt = (x, y, s, a = "middle", c = "") => [].concat(s).map((l, i) => `<text x="${x}" y="${y + i * 16}" text-anchor="${a}" class="${c}">${l}</text>`).join("");
+const node = ([t, s, p, ai], x, y) => `<g class="${p < BUILT ? "on" : p === BUILT ? "next" : "off"}${ai ? " ai" : ""}"><rect class="drop" x="${x - 68}" y="${y - 24}" width="164" height="88"/><rect class="side" x="${x - 80}" y="${y - 34}" width="160" height="88"/><rect class="face" x="${x - 80}" y="${y - 44}" width="160" height="88"/>${txt(x, y - 14, t, "middle", "t")}${txt(x, y + 8, s, "middle", "s")}${txt(x, y + 30, `Phase ${p}`, "middle", "p")}</g>`;
+const wire = (k, d, phase, arrow = 1) => { const lit = phase < BUILT; return `<path class="wire${lit ? " lit" : ""}" d="${d}"/>${lit && arrow ? `<path class="pulse" d="${d}"/>` : ""}${arrow ? `<path fill="none" d="${d}" marker-end="url(#${k}${lit ? "lit" : "dim"})"/>` : ""}`; };
+const defs = k => `<defs><linearGradient id="${k}face" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#dcebe9"/></linearGradient>${[["lit","#fff",15],["dim","#8dbab9",13]].map(([n, c, m]) => `<marker id="${k}${n}" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="${m}" markerHeight="${m}" orient="auto"><path d="M0 0L10 5L0 10z" fill="${c}"/></marker>`).join("")}</defs>`;
+const box = (x, y) => `<g transform="translate(${x} ${y})"><path class="drop" d="M-46 34L14 66L78 32L18 4z"/><path fill="#f3d3a2" d="M0-54L56-26L0 2L-56-26z"/><path fill="#d9a665" d="M-56-26L0 2V60L-56 32z"/><path fill="#b98243" d="M56-26L0 2V60L56 32z"/><path fill="#fff" opacity=".6" d="M-34-37L22-9L34-15L-22-43z"/><path fill="#fff" opacity=".45" d="M22-9L34-15V1L22 7z"/></g>`;
+const person = (x, y) => `<g transform="translate(${x} ${y})"><ellipse class="drop" cx="8" cy="54" rx="58" ry="9"/><path fill="#d9a665" d="M-46 52C-46 14-26 2 0 2S46 14 46 52z"/><path fill="#b98243" d="M10 3C32 6 46 18 46 52H22C24 30 20 14 10 3z"/><circle fill="#f3d3a2" cy="-24" r="22"/><path fill="#d9a665" d="M6-45A22 22 0 0 1 6-3A34 34 0 0 0 6-45z"/><path fill="#fff" d="M-17 18H17V52H-17z"/><path stroke="#0b4a50" stroke-width="3" fill="none" d="M-9 34L-2 41L10 27"/></g>`;
+{
+ const k = "w";
+ $("wide").innerHTML = defs(k)
+ + wire(k,"M172 150H264",2) + txt(218,120,["exact","version"]) + wire(k,"M430 150H514",2) + txt(474,120,["verified","archive"])
+ + wire(k,"M680 150H764",3) + txt(724,120,["package","files"]) + wire(k,"M930 150H1024",4) + txt(980,120,["numbered","chunks"])
+ + wire(k,"M600 106V68",2,0) + `<path d="M572 66H628" stroke="#ff7d5c" stroke-width="6"/>` + txt(600,50,"hostile archive: stop")
+ + wire(k,"M850 204V262H350V320",7) + txt(600,252,"skipped files, for an honest coverage report")
+ + wire(k,"M1110 204V320",5) + txt(1122,268,"candidates","start") + wire(k,"M1030 370H936",5) + txt(980,340,["checked","quotes"])
+ + wire(k,"M770 370H686",6) + txt(724,340,["kept","claims"])
+ + wire(k,"M520 350H436",7) + txt(476,338,"actionable") + wire(k,"M520 392H436",7) + txt(476,414,"watchlist")
+ + wire(k,"M270 370H178",7) + txt(222,340,["private","report"])
+ + wire(k,"M1110 424V494",5) + txt(1122,464,"invented quote","start") + wire(k,"M850 424V494",5) + txt(862,464,"rejected","start")
+ + `<rect x="770" y="500" width="420" height="44" fill="#052a2f" stroke="#5f9394" stroke-width="1.5"/>` + txt(980,527,"Removed, with the reason kept")
+ + wire(k,"M770 522H350V430",7) + txt(560,512,"still listed in the report")
+ + nodes.map(n => node(n, n[4], n[5])).join("") + box(110,146) + txt(110,232,"npm or PyPI package","middle","p") + person(110,364) + txt(110,444,["Security researcher","makes the final call"],"middle","p");
+}
+{
+ const k = "n", x = 104, y0 = 200, gap = 128, Y = i => y0 + i * gap;
+ const labels = ["exact version","verified archive","package files","numbered chunks","candidates","checked quotes","kept claims","both queues"];
+ const exits = {1:["hostile","archive: stop"],2:["skipped files","go in report"],4:["invented quote:","removed"],5:["rejected:","removed"],6:["weak evidence:","watchlist"]};
+ const last = Y(nodes.length);
+ $("tall").innerHTML = defs(k) + nodes.map((n, i) => wire(k,`M${x} ${i ? Y(i - 1) + 54 : 130}V${Y(i) - 50}`,n[2]) + txt(x + 14, Y(i) - 54, labels[i], "start") + (exits[i] ? wire(k,`M${x + 80} ${Y(i)}H${x + 122}`,n[2]) + txt(x + 130, Y(i) - 2, exits[i], "start") : "")).join("")
+ + wire(k,`M${x} ${Y(7) + 54}V${last - 50}`,7) + txt(x + 14, last - 54,"private report","start")
+ + nodes.map((n, i) => node(n, x, Y(i))).join("") + box(x,66) + txt(x + 76, 66,["npm or PyPI","package"],"start","p") + person(x,last + 2) + txt(x + 70, last,["Security researcher","makes the final call"],"start","p");
+}
 }
 </script>
 </body>
