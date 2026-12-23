@@ -116,18 +116,18 @@ footer{padding:0 max(4vw,16px) 56px;color:var(--soft);font-size:14px}
 {
 // To update after a phase: change these values. Everything else follows from BUILT.
 const BUILT = 9; // phases 0 to BUILT-1 are built; phase BUILT is next
-const TESTS = 506;
+const TESTS = 527;
 const HEADLINE = ["The whole pipeline", "runs on real packages"];
 const LEAD = "Echo Frontier downloads an npm or PyPI package, asks an AI model to flag possible vulnerabilities, checks the evidence and ranks what is left for a human. Next: the submission documents.";
 const PYTHON = "3.14";
-const UPDATED = "Updated 23 December 2026. Phase 9 is waiting for approval.";
+const UPDATED = "Updated 24 December 2026. Phase 9 is waiting for approval.";
 
 const phases = [
  ["Architecture","Agree on the design before writing code.",["Assignment requirements","Component boundaries and data flow","Checks against the live registries","Implementation plan"],"the architecture and plan documents"],
  ["Foundation","Define the data that every component shares.",["Models for packages, findings, scores and reports","Settings and scan limits","Command-line skeleton","uv and pip support"],"running the tests and the command-line help"],
  ["Fetch and extraction","Fetch the exact version and open it safely, without running any of it.",["npm and PyPI downloads","SHA-256 and registry hash checks","Protection against hostile archives","Size and file-count limits"],"inspecting real packages and refusing hostile archives"],
  ["Source preparation","Decide what the model reads, and record what it does not.",["Source file filtering","Secret redaction","Chunks with exact line numbers","Coverage added to the inspect command"],"inspecting a package without calling a model"],
- ["AI discovery","Ask for structured candidates, and treat package code as untrusted.",["API key or Claude login (built)","Offline mock model","Discovery prompt and checked output","Synthetic demo package"],"running the demo offline to see raw candidates"],
+ ["AI discovery","Ask for structured candidates, and treat package code as untrusted.",["Setup that asks for a Claude login or an API key","Discovery prompt and checked output","Tests that ask real models","Sample report with every kind of result"],"connecting a model and scanning a small package"],
  ["Evidence and review","Challenge every candidate before anyone relies on it.",["Quote and line checks against the real source","Rejection of invented references","Duplicate merging","Optional review by a different model"],"a demo that catches a fabricated reference and a false positive"],
  ["Scoring","Put the best-supported findings first.",["Severity, reachability and confidence scored separately","Priority ranking","Watchlist for weak but serious candidates","A written reason for every score"],"a demo with both queues and their reasons"],
  ["Advisories and reports","Explain the results without exposing the vulnerability.",["Customer advisory drafts","Researcher page and JSON data","Coverage and limitations","Confidentiality warnings"],"opening the generated report"],
