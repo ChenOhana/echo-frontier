@@ -16,7 +16,7 @@ from echo_frontier.models.source import SkippedFile
 from echo_frontier.orchestrator import scan_demo
 from echo_frontier.prioritization import prioritize
 from echo_frontier.reporting import customer_advisory, researcher_report, save
-from echo_frontier.reporting.text import rich
+from echo_frontier.reporting.text import line, named, rich
 from echo_frontier.validation import validate
 
 PRIVATE = FindingStatus.POTENTIAL_ZERO_DAY_PRIVATE_REVIEW_REQUIRED
@@ -150,11 +150,27 @@ def test_lists_and_titles_show_code_as_code():
     assert page.words.count("`only` this") == 1  # the quoted source
 
 
+def test_names_from_the_code_look_like_code():
+    names = "createBackup", "_restore_object", "loads()", "a.b_c", "QReduceHandler.restore", "$get.newName()"
+    names += "isinstance(cls, type)", "object.__new__(cls)", "cls(*args)"
+    for name in names:
+        assert line(f"In {name}, <b>") == f"In <code>{name}</code>, &lt;b&gt;"
+    for text in ("Node.js and JavaScript on PyPI", "lib/my_file.js", "https://x.example/a_b", "a _ b (c)", "file(s)"):
+        assert "<code>" not in line(text), text
+    assert line("a.decode()/loads()") == "<code>a.decode()</code>/<code>loads()</code>"
+
+
+def test_only_the_package_name_is_marked():
+    assert named("is 1.0 may <run> what is", "is 1.0") == "<mark>is 1.0</mark> may &lt;run&gt; what is"
+    assert named("Possible risk in <is>", "<is>") == "Possible risk in <mark>&lt;is&gt;</mark>"
+    assert named("this is it", "is") == "this is it"
+
+
 def test_the_researcher_report_answers_what_a_reader_needs():
     words = Page(researcher_report(scan_demo())).words
     order = [
         "CONFIDENTIAL", "SYNTHETIC SAMPLE", "Summary",
-        "This sample has 9 claims about this package: 1 had invalid evidence, 1 repeated another and",
+        "This sample has 9 claims about synthetic-demo-package 1.0.0 : 1 had invalid evidence, 1 repeated another and",
         "1 did not survive the review.",
         "Of the 6 left, 2 are worth looking at first and 4 need more evidence. None is confirmed.",
         "Private review required for 1.",
@@ -181,6 +197,7 @@ def test_nothing_internal_reaches_the_customer(tmp_path):
     assert "Possible command injection in synthetic-demo-package" in page.words
     assert "No verified fix is available." in page.words
     assert f"SHA-256 {scan_demo().artifact.sha256}" in page.words
+    assert page.tags["mark"] == 4  # the package, in the title and the summary of both drafts
     for internal in (
         "backup", "exec", "81.5", "riority", "onfidence", "eviewer", "invented", "atchlist",
         "slow text matching", "readUpload", "emoved", "CONFIDENTIAL",

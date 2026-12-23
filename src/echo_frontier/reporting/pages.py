@@ -17,7 +17,7 @@ from ..models.assessment import Severity
 from ..models.finding import Finding, FindingStatus
 from ..models.report import ScanMode, ScanReport
 from ..models.source import CoverageStatus, ScanCoverage, SkippedFile
-from .text import clean, code, line, rich
+from .text import clean, code, line, named, rich
 
 _TEMPLATES = Path(__file__).parent / "templates"
 _SEVERITIES = list(Severity)  # most severe first
@@ -31,7 +31,8 @@ _jinja = Environment(
     trim_blocks=True,
     lstrip_blocks=True,
 )
-_jinja.filters |= {"rich": rich, "line": line, "code": code, "spaced": wording.spaced, "num": "{:g}".format}
+_jinja.filters |= {"rich": rich, "line": line, "code": code, "named": named}
+_jinja.filters |= {"spaced": wording.spaced, "num": "{:g}".format}
 _jinja.globals["wording"] = wording
 
 
@@ -80,9 +81,10 @@ def _distinct(drafts: Sequence[CustomerAdvisory]) -> list[tuple[CustomerAdvisory
 
 
 def _story(report: ScanReport) -> str:
-    """What became of every claim, in words, so that removals are as visible as findings."""
-    if not report.findings:
-        return "No candidates were reported. That does not mean the package is safe."
+    """What became of every claim, in words, so that removals are as visible as findings.
+
+    It follows the package name, which the page highlights.
+    """
     removed = Counter(finding.status for finding in report.removed)
     parts = [
         f"{removed[status]} {reason}"
@@ -93,10 +95,8 @@ def _story(report: ScanReport) -> str:
         )
         if removed[status]
     ]
-    total, left = len(report.findings), len(report.findings) - len(report.removed)
-    source = "This sample has" if report.metadata.mode is ScanMode.OFFLINE_SYNTHETIC else "An AI model made"
-    text = f"{source} {total} claim{'' if total == 1 else 's'} about this package"
-    text += f": {_series(parts)}. " if parts else ". "
+    left = len(report.findings) - len(report.removed)
+    text = f": {_series(parts)}. " if parts else ". "
     if not left:
         return f"{text}None is left to look at. That does not mean the package is safe."
     first, watch = len(report.actionable), len(report.watchlist)

@@ -66,7 +66,7 @@
 {% set score = finding.prioritization %}
 <article class="finding" id="finding-{{ number }}">
 <h3><span>{{ number }}</span>{{ claim.title|line }}</h3>
-<p class="facts">{{ ui.severity(score.severity.level) }} severity, {{ claim.family|spaced }}. Priority {{ score.priority|num }}, confidence {{ score.confidence.score|num }}. Unverified.</p>
+<p class="facts">{{ ui.severity(score.severity.level) }} severity, <b>{{ claim.family|spaced|replace("ssrf", "SSRF")|replace("sql", "SQL") }}</b>. Priority {{ score.priority|num }}, confidence {{ score.confidence.score|num }}. Unverified.</p>
 {% if finding.status == private %}<p class="alert"><b>Private review required.</b> Severe, well supported, and kept by the reviewer. Share it only privately.</p>{% endif %}
 <dl class="rows">
 <div><dt>Impact</dt><dd>{{ claim.impact|rich }}</dd></div>
@@ -116,7 +116,7 @@
 <header>
 <p class="secret">{{ report.confidentiality }}</p>
 <p class="kind">Vulnerability research report</p>
-<h1>{{ ref.name }} {{ ref.version }}</h1>
+<h1><mark>{{ ref.name }}</mark> {{ ref.version }}</h1>
 <p class="soft">{{ registry }} package. Scanned by Echo Frontier on {{ scan.started_at.strftime("%d %B %Y, %H:%M") }} UTC.</p>
 {% if synthetic %}<p class="demo">SYNTHETIC SAMPLE: invented package and findings, no model was asked</p>{% endif %}
 </header>
@@ -126,7 +126,7 @@
 {% if inconclusive %}
 <p class="lead"><b>Inconclusive.</b> No code was analysed, so this says nothing about the package's safety. <a href="#coverage">What went wrong</a></p>
 {% else %}
-<p class="lead">{{ story }}</p>
+<p class="lead">{% if report.findings %}{{ "This sample has" if synthetic else "An AI model made" }} {{ report.findings|length }} claim{{ "" if report.findings|length == 1 else "s" }} about <mark>{{ ref.name }} {{ ref.version }}</mark>{{ story }}{% else %}No candidates were reported. That does not mean the package is safe.{% endif %}</p>
 {% if private_count %}<p class="alert"><b>Private review required for {{ private_count }}.</b> This could be an unpublished vulnerability. Share it only privately with the Echo team. Do not open a public issue.</p>{% endif %}
 <p>{{ covered }}{% if partial %} <b>Coverage is partial.</b>{% endif %} <a href="#coverage">See the limits</a></p>
 {% if report.findings and not scan.review_models %}<p><b>No independent review.</b> No second model challenged these claims.</p>{% endif %}
@@ -208,7 +208,7 @@
 <div><dt>Resolved</dt><dd>{{ artifact.metadata.resolved_name }} {{ artifact.metadata.resolved_version }}</dd></div>
 {% if artifact.metadata.withdrawn_reason %}<div><dt>Deprecated or yanked</dt><dd>{{ artifact.metadata.withdrawn_reason }}</dd></div>{% endif %}
 <div><dt>Archive</dt><dd>{{ artifact.filename }} ({{ "{:,}".format(artifact.size_bytes) }} bytes)</dd></div>
-<div><dt>SHA-256</dt><dd>{{ artifact.sha256 }}</dd></div>
+<div><dt>SHA-256</dt><dd><span class="hash">{{ artifact.sha256 }}</span></dd></div>
 <div><dt>Registry hash</dt><dd>{{ "matches (%s)"|format(artifact.registry_digest_algorithm) if artifact.registry_digest_algorithm else "not published" }}</dd></div>
 <div><dt>Discovery model</dt><dd>{{ scan.discovery_models|join(", ") or "none answered" }}</dd></div>
 <div><dt>Review model</dt><dd>{{ scan.review_models|join(", ") or "none" }}</dd></div>

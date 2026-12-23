@@ -14,8 +14,9 @@ h3{font-size:17px;font-weight:600;line-height:1.4}h4{font-size:15px;font-weight:
 b,strong{font-weight:600}.soft{color:var(--soft)}
 p+p,p+ul,ul+p,p+ol,p+details{margin-top:8px}ul{padding-left:18px}li+li{margin-top:4px}
 a{color:var(--green);text-underline-offset:3px}a:focus-visible,summary:focus-visible{outline:2px solid var(--green);outline-offset:3px}
+code,pre,.place,.files,.hash{font-family:var(--mono);font-size:13px}code{background:var(--well);padding:1px 4px}h3 code,b code{font-size:.9em}
 .hash+p{margin-top:4px}
-code,pre,.place,.files,.hash{font-family:var(--mono);font-size:13px}code{background:var(--well);padding:1px 4px}
+mark{background:#cfeae4;color:inherit;padding:0 .16em;margin:0 -.04em;-webkit-box-decoration-break:clone;box-decoration-break:clone}h1 mark,h2 mark{padding:0;margin:0;background:linear-gradient(transparent 58%,#cfeae4 58% 92%,transparent 92%)}
 
 section{margin-top:48px}section>h2{padding-bottom:10px;border-bottom:1px solid var(--ink);margin-bottom:16px}
 section>h3{margin:28px 0 8px}
@@ -36,8 +37,8 @@ thead th{font-weight:400;color:var(--soft);white-space:nowrap}.n{text-align:righ
 .rows>div:first-child{border-top:0}.rows dt{color:var(--soft)}
 .finding+.finding{margin-top:40px;padding-top:32px;border-top:1px solid var(--ink)}p+.finding{margin-top:24px}
 .finding h3{font-size:19px;padding-left:28px;text-indent:-28px}.finding h3 span{display:inline-block;width:28px;text-indent:0;color:var(--soft);font-weight:400}
-.facts{margin:4px 0 10px;color:var(--soft)}.finding>.alert{margin:12px 0}
-.trace{list-style:none;padding:0}.trace li+li{margin-top:18px}.place{color:var(--soft);margin-left:6px}
+.facts{margin:4px 0 10px;color:var(--soft)}.facts b{color:var(--ink)}.finding>.alert{margin:12px 0}
+.trace{list-style:none;padding:0}.trace li+li{margin-top:18px}.place{font-weight:600;margin-left:6px}
 pre{white-space:pre-wrap;line-height:1.55;background:var(--well);padding:10px 14px;margin:6px 0}
 .sink pre{background:#fbeee9}
 details{margin-top:12px}summary{cursor:pointer;color:var(--green);font-weight:500;width:fit-content}

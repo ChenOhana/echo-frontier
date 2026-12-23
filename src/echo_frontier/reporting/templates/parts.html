@@ -7,10 +7,11 @@
 {% endmacro %}
 
 {% macro advisory(draft, ids) %}
-<h2>{{ draft.title }}</h2>
-<p class="lead">{{ draft.summary }}</p>
+{% set name = draft.package.rpartition(" (")[0] %}
+<h2>{{ draft.title|named(name) }}</h2>
+<p class="lead">{{ draft.summary|named(name ~ " " ~ draft.affected_version) }}</p>
 <dl class="rows">
-<div><dt>Package</dt><dd>{{ draft.package }}, version {{ draft.affected_version }}</dd></div>
+<div><dt>Package</dt><dd><b>{{ draft.package }}</b>, version <b>{{ draft.affected_version }}</b></dd></div>
 <div><dt>SHA-256</dt><dd><span class="hash">{{ draft.archive_sha256 }}</span><p class="soft">Of the archive that was examined. Other files of this version have another hash, and may be affected too.</p></dd></div>
 <div><dt>Provisional severity</dt><dd>{{ severity(draft.provisional_severity) }}</dd></div>
 <div><dt>Are you affected?</dt><dd>{{ draft.when_affected }}</dd></div>
