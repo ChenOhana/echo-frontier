@@ -1,6 +1,6 @@
 # Implementation plan
 
-> Status: approved on 2026-12-22. Phases 1 to 6 are built; phase 7 is next.
+> Status: approved on 2026-12-22. Phases 1 to 7 are built; phase 8 is next.
 
 ## What the assignment requires
 
@@ -230,6 +230,17 @@ The plan's usage limit was reached before any review ran. Two reviews by Claude 
   `@tinyhttp/send` the model had not found it. Matching by family is generous, as noted above.
 - **Weak point:** those claims had no review, and all 80 were ranked as actionable, with confidence between 66
   and 79. Without the reviewer, confidence hardly separates claims and severity decides the order.
+
+## Check of phase 7 (2026-12-23)
+
+- One real scan of `pypickle` 1.1.5 (one Claude Opus 5.6 and one Claude Sonnet 5.6 request, 22 seconds) saved
+  a complete report. The reviewer's text kept its formatting, and the draft advisory held no model text.
+- The same claim got priority 62 in the phase 6 scan and 65 here. The first model called the path "partial"
+  once and "complete" once, which moved confidence from 80 to 92. **Scores vary a little between runs.**
+- Hostile text (links, images, HTML, fake headings, code fences, invisible characters) was placed in every
+  free field of a report. A Markdown parser found no active content and an unchanged structure.
+- 21 deliberate faults in the escaping, file permissions, advisory and summary rules: the tests catch 20. The
+  other one lets an existing folder be reused, and a second rule still stops files from being overwritten.
 
 ## Assumptions
 

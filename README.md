@@ -26,7 +26,7 @@ flowchart TD
 
     classDef built fill:#d9efea,stroke:#1d5a55,color:#022227
     classDef ai stroke:#8b85d1,stroke-width:3px
-    class fetch,extract,prepare,discover,validate,review,score built
+    class fetch,extract,prepare,discover,validate,review,score,report built
     class discover,review ai
 ```
 
@@ -35,7 +35,7 @@ Ordinary code decides whether evidence is real and how a finding ranks.
 
 ## Status
 
-Phases 0 to 6 are built. Phase 7 is next.
+Phases 0 to 7 are built. Phase 8 is next.
 
 | Phase | What it adds | State |
 |---|---|---|
@@ -46,8 +46,8 @@ Phases 0 to 6 are built. Phase 7 is next.
 | 4 | AI discovery and offline demo | Built |
 | 5 | Evidence checks and independent review | Built |
 | 6 | Scoring and ranking | Built |
-| 7 | Customer advisories and reports | Next |
-| 8 | Full live scan | Planned |
+| 7 | Customer advisories and reports | Built |
+| 8 | Full live scan | Next |
 | 9 | Submission documents | Planned |
 
 | Command | Today |
@@ -55,7 +55,7 @@ Phases 0 to 6 are built. Phase 7 is next.
 | `check-model` | Sends one tiny question to each configured model, to test your setup |
 | `inspect` | Downloads a real package, and shows what a scan would read, skip and miss |
 | `demo` | Runs the stages built so far on an invented package, offline and without a key |
-| `scan` | Asks a real model about a real package, checks its claims, and ranks what is left |
+| `scan` | Asks a real model about a real package, checks and ranks its claims, and saves a report |
 
 More detail: [architecture](docs/ARCHITECTURE.md), [implementation plan](docs/IMPLEMENTATION_PLAN.md),
 and a visual overview in `docs/progress.html` (open it in a browser).
@@ -99,6 +99,23 @@ look at first. It is not a probability and not CVSS, and the output shows how ea
 - If the input and the dangerous code are not both backed by real quotes, reachability is at most 50.
 - Confidence below 40, no way in, or a doubtful review puts a claim on the watchlist.
 - A severe, well-supported claim that the reviewer kept is marked for private review. It is still unconfirmed.
+
+## What a scan saves
+
+Each `scan` or `demo` creates a new folder in `reports/scans/`, or in the one you give with `--output-dir`.
+Only your user account can open it, and nothing is sent anywhere.
+
+| File | For |
+|---|---|
+| `report.md` | A security researcher: summary, ranked findings with evidence, draft advisories, removed claims, gaps |
+| `report.json` | Other tools: everything above in full, including every skipped file |
+
+**The report is confidential.** It can describe unpublished vulnerabilities.
+
+Each open finding also gets a **draft customer advisory**. It says which package version may be affected, the
+kind of problem, the possible impact, who is affected and what to do now. It leaves out file names, code and
+how an attack works. Fixed wording for each vulnerability family is used, and no text from a model, so
+nothing can leak by accident. Every draft says `DRAFT — UNVERIFIED — NOT FOR DISTRIBUTION`.
 
 ## Look at a real package
 
