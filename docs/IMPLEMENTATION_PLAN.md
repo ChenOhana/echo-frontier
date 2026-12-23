@@ -254,6 +254,14 @@ These replaced the Markdown report described above. No model calls were made.
   added no active content to either page.
 - 19 deliberate faults in the escaping, the content policy, the customer file and the warnings: all caught.
 
+### Document design (2026-12-24)
+
+The pages were redesigned to read like a report. No model calls were made.
+
+- Rendered in Chrome from the demo and five saved scans, 1,360 and 390 pixels wide, and printed.
+- The coverage line now says that some files could not be read. "100%" beside "partial" looked like a mistake.
+- There is no dark version any more: a report looks the same on screen and on paper.
+
 ## Check of phase 8 (2026-12-23)
 
 Full scans with Claude Opus 5.6 and Claude Sonnet 5.6 as reviewer. "Published" counts advisories for that version

@@ -162,6 +162,8 @@ and this prototype has none.
     glance. HTML can also carry an attack, so there are two barriers. Jinja2 escapes every value, and a
     content policy in the page forbids scripts and network access. Only bold, inline code and simple lists
     in model text keep their meaning. The fonts are part of the page, so nothing has to be loaded.
+    The pages look like a document, not a website: one column, no menu, and long background folded away on
+    screen. Printing opens it all, so a PDF is complete.
 29. **The terminal and the report share their wording** (`wording.py`), and both read one `ScanReport`. The
     result is printed before it is saved, so a full disk does not lose a paid scan.
 
