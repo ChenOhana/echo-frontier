@@ -17,7 +17,7 @@ def make_metadata(**overrides):
         mode="offline_synthetic",
         started_at=now,
         finished_at=now,
-        discovery_model="mock-discovery",
+        discovery_models=("mock-discovery",),
     )
     return ScanMetadata(**(values | overrides))
 
@@ -100,5 +100,12 @@ def test_confidentiality_notice_is_serialised():
 
 
 def test_same_model_cannot_be_recorded_as_reviewer():
+    finding = Finding(
+        candidate=make_candidate(discovery_model="same"),
+        review=dict(
+            reviewer_model="same", verdict="retain", rationale="", data_flow_exists="yes",
+            input_attacker_controlled="yes", effective_controls_exist="no", impact_plausible="yes",
+        ),
+    )  # fmt: skip
     with pytest.raises(ValidationError, match="not independent"):
-        make_metadata(review_model="mock-discovery")
+        make_report(finding)

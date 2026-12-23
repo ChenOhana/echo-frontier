@@ -2,11 +2,11 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Literal
 
-from pydantic import Field, computed_field, model_validator
+from pydantic import computed_field, model_validator
 
 from .assessment import Queue
 from .base import FrozenModel
-from .finding import Finding
+from .finding import DismissedOperation, Finding
 from .package import DownloadedArtifact
 from .source import ScanCoverage
 
@@ -22,15 +22,9 @@ class ScanMetadata(FrozenModel):
     mode: ScanMode
     started_at: datetime
     finished_at: datetime
-    discovery_model: str
-    review_model: str | None = None
+    discovery_models: tuple[str, ...] = ()  # that really answered
+    review_models: tuple[str, ...] = ()
     errors: tuple[str, ...] = ()
-
-    @model_validator(mode="after")
-    def _check_reviewer_is_independent(self) -> "ScanMetadata":
-        if self.review_model == self.discovery_model:
-            raise ValueError("a review by the discovery model is not independent")
-        return self
 
 
 class ScanReport(FrozenModel):
@@ -40,7 +34,15 @@ class ScanReport(FrozenModel):
     metadata: ScanMetadata
     artifact: DownloadedArtifact
     coverage: ScanCoverage
-    findings: tuple[Finding, ...] = Field(default=())
+    findings: tuple[Finding, ...] = ()  # ranked, with the removed ones last
+    dismissed: tuple[DismissedOperation, ...] = ()
+
+    @model_validator(mode="after")
+    def _check_reviewers_are_independent(self) -> "ScanReport":
+        for finding in self.findings:
+            if finding.review and finding.review.reviewer_model == finding.candidate.discovery_model:
+                raise ValueError("a review by the discovery model is not independent")
+        return self
 
     @computed_field
     @property

@@ -3,9 +3,12 @@
 import tempfile
 from collections.abc import Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
+from uuid import uuid4
 
+from . import __version__
+from .advisory import draft_advisory
 from .config import Limits
 from .demo import ScriptedDiscovery, ScriptedReviewer, create_artifact
 from .discovery import discover
@@ -13,22 +16,14 @@ from .extraction import build_inventory, extract
 from .fetch import adapter_for
 from .fetch.http import RegistryClient
 from .llm import LLMProvider
-from .models.finding import DiscoveryResult, Finding
+from .models.finding import Finding
 from .models.package import DownloadedArtifact, PackageRef
-from .models.source import ExtractedPackage, PreparedSource, ScanCoverage, SourceInventory
+from .models.report import ScanMetadata, ScanMode, ScanReport
+from .models.source import ExtractedPackage, PreparedSource, SourceInventory
 from .prioritization import prioritize
 from .review import ReviewResult, review
 from .source_analysis import measure_coverage, prepare
 from .validation import merge_duplicates, validate
-
-
-@dataclass(frozen=True)
-class ScanResult:
-    artifact: DownloadedArtifact
-    coverage: ScanCoverage
-    discovery: DiscoveryResult
-    reviewed: ReviewResult
-    findings: tuple[Finding, ...]  # ranked, with the removed ones last
 
 
 @contextmanager
@@ -62,22 +57,26 @@ def scan_package(
     reviewer: LLMProvider | None = None,
     concurrency: int = 1,
     client: RegistryClient | None = None,
-) -> ScanResult:
-    return _analyse(*load_source(ref, limits, client), llm, reviewer, limits, concurrency)
+) -> ScanReport:
+    started = datetime.now(UTC)
+    loaded = load_source(ref, limits, client)
+    return _analyse(started, *loaded, llm, reviewer, limits, concurrency)
 
 
-def scan_demo(limits: Limits) -> ScanResult:
+def scan_demo(limits: Limits) -> ScanReport:
     """Run the same stages on the synthetic package, with no network and no real model."""
+    started = datetime.now(UTC)
     with tempfile.TemporaryDirectory(prefix="echo-frontier-") as workspace:
         artifact = create_artifact(Path(workspace))
         extracted = extract(artifact, Path(workspace) / "source", limits)
         inventory = build_inventory(extracted, limits)
     source = prepare(inventory, limits)
     models = ScriptedDiscovery(), ScriptedReviewer()
-    return _analyse(artifact, inventory, source, *models, limits, synthetic=True)
+    return _analyse(started, artifact, inventory, source, *models, limits, synthetic=True)
 
 
 def _analyse(
+    started: datetime,
     artifact: DownloadedArtifact,
     inventory: SourceInventory,
     source: PreparedSource,
@@ -86,7 +85,7 @@ def _analyse(
     limits: Limits,
     concurrency: int = 1,
     synthetic: bool = False,
-) -> ScanResult:
+) -> ScanReport:
     discovery = discover(
         artifact,
         source,
@@ -102,6 +101,25 @@ def _analyse(
         reviewed = review(
             findings, inventory, reviewer, max_reviews=limits.max_reviews, concurrency=concurrency
         )
-    coverage = measure_coverage(source, discovery.analyzed_chunks)
-    ranked = tuple(prioritize(reviewed.findings))
-    return ScanResult(artifact, coverage, discovery, reviewed, ranked)
+    return ScanReport(
+        metadata=ScanMetadata(
+            scan_id=f"{started:%Y%m%dT%H%M%SZ}-{uuid4().hex[:6]}",
+            tool_version=__version__,
+            mode=ScanMode.OFFLINE_SYNTHETIC if synthetic else ScanMode.LIVE,
+            started_at=started,
+            finished_at=datetime.now(UTC),
+            discovery_models=discovery.models,
+            review_models=reviewed.models,
+            errors=discovery.errors + reviewed.errors,
+        ),
+        artifact=artifact,
+        coverage=measure_coverage(source, discovery.analyzed_chunks),
+        findings=tuple(_with_advisory(finding) for finding in prioritize(reviewed.findings)),
+        dismissed=discovery.dismissed,
+    )
+
+
+def _with_advisory(finding: Finding) -> Finding:
+    if finding.status.is_removed:
+        return finding
+    return finding.model_copy(update={"advisory": draft_advisory(finding)})

@@ -2,35 +2,28 @@
 
 import shutil
 import textwrap
-from collections import Counter
 
 import typer
 
-from .models.assessment import Queue
-from .models.finding import EvidenceRole, EvidenceStatus, Finding, FindingStatus, ReviewVerdict
+from .models.finding import Finding
+from .models.report import ScanReport
 from .models.source import CoverageStatus, ScanCoverage
-from .orchestrator import ScanResult
+from .wording import (
+    ROLES,
+    VERDICTS,
+    answers,
+    coverage_rows,
+    location,
+    notes,
+    outcome,
+    quotes_summary,
+    removal,
+    spaced,
+)
 
 _MAX_WIDTH = 100
 _LABEL = 14
 
-_ROLES = {
-    EvidenceRole.SOURCE: "Input enters",
-    EvidenceRole.PROPAGATION: "Passed on",
-    EvidenceRole.SINK: "Dangerous use",
-    EvidenceRole.MITIGATION: "Existing check",
-    EvidenceRole.CONTEXT: "Context",
-}
-_VERDICTS = {
-    ReviewVerdict.RETAIN: "tried to disprove it, and could not",
-    ReviewVerdict.DOWNGRADE: "found it doubtful",
-    ReviewVerdict.REJECT: "says it is wrong",
-}
-_REMOVALS = {
-    FindingStatus.REJECTED_INVALID_EVIDENCE: "Invalid evidence",
-    FindingStatus.REJECTED_BY_REVIEW: "Rejected by the reviewer",
-    FindingStatus.MERGED_DUPLICATE: "Duplicate",
-}
 _COLORS = {"critical": "red", "high": "red", "medium": "yellow"}
 
 
@@ -45,52 +38,27 @@ def heading(text: str) -> None:
 
 
 def print_coverage(coverage: ScanCoverage) -> None:
-    share = coverage.lines_analyzed / coverage.lines_total if coverage.lines_total else 0
-    row("  Status", coverage.status)
-    row("  Files", f"{coverage.files_analyzed:,} of {coverage.files_total:,} readable source files "
-                   f"({coverage.files_in_package:,} files in the package)")  # fmt: skip
-    # Rounded down, so that an incomplete scan never shows as 100%.
-    row("  Lines", f"{coverage.lines_analyzed:,} of {coverage.lines_total:,} ({int(share * 100)}%)")
-    row("  Chunks", f"{coverage.chunks_analyzed:,} of {coverage.chunks_total:,}")
-    if coverage.files_unread:
-        row("  Unread", f"{coverage.files_unread:,} more files, not counted above (see gaps)")
-    counts = Counter(skip.reason for skip in coverage.skipped)
-    for gap, label in ((True, "  Gaps"), (False, "  Left out")):
-        reasons = [
-            f"{count:,} {reason.replace('_', ' ')}"
-            for reason, count in counts.most_common()
-            if reason.is_gap is gap
-        ]
-        if reasons:
-            row(label, ", ".join(reasons))
+    for label, value in coverage_rows(coverage):
+        row(f"  {label}", value)
     if coverage.status is CoverageStatus.INCONCLUSIVE:
         row("", "No readable code. This says nothing about the package's safety.")
 
 
-def print_scan(result: ScanResult) -> None:
+def print_scan(report: ScanReport) -> None:
     """Show the result first, then every finding in full, then what was removed or left out."""
-    discovery, reviewed = result.discovery, result.reviewed
-    findings = result.findings
-    removed = [f for f in findings if f.status.is_removed]
-    queues = {
-        queue: [f for f in findings if f.prioritization and f.prioritization.queue is queue]
-        for queue in Queue
-    }
-    actionable, watchlist = queues[Queue.ACTIONABLE], queues[Queue.WATCHLIST]
-
-    row("Package", str(result.artifact.ref))
-    row("Discovery", ", ".join(discovery.models) or "no model answered")
-    row("Review", ", ".join(reviewed.models) or "none, so no claim was challenged")
-    if result.coverage.status is not CoverageStatus.INCONCLUSIVE:
-        row("Result", f"{len(actionable)} to look at, {len(watchlist)} on the watchlist, {len(removed)} removed. "
-                      "None is confirmed.")  # fmt: skip
-        if not findings:
+    models = report.metadata
+    row("Package", str(report.artifact.ref))
+    row("Discovery", ", ".join(models.discovery_models) or "no model answered")
+    row("Review", ", ".join(models.review_models) or "none, so no claim was challenged")
+    if report.coverage.status is not CoverageStatus.INCONCLUSIVE:
+        row("Result", outcome(report))
+        if not report.findings:
             row("", "No candidates were reported. That does not mean the package is safe.")
 
     number = 0
     for title, group in (
-        ("LOOK AT FIRST, UNVERIFIED", actionable),
-        ("WATCHLIST, NEEDS MORE EVIDENCE", watchlist),
+        ("LOOK AT FIRST, UNVERIFIED", report.actionable),
+        ("WATCHLIST, NEEDS MORE EVIDENCE", report.watchlist),
     ):
         if group:
             _rule(f"{title} ({len(group)})")
@@ -98,23 +66,23 @@ def print_scan(result: ScanResult) -> None:
             number += 1
             _print_finding(number, finding)
 
-    if removed:
-        _rule(f"REMOVED ({len(removed)})")
-        for finding in removed:
+    if report.removed:
+        _rule(f"REMOVED ({len(report.removed)})")
+        for finding in report.removed:
             heading(finding.candidate.title)
-            _text(f"{_REMOVALS[finding.status]}: {_reason(finding, findings)}")
+            _text(removal(finding, report.findings))
 
-    if discovery.dismissed:
-        _rule(f"SEEN BY THE MODEL, BUT NOT REPORTED ({len(discovery.dismissed)})")
-        for item in discovery.dismissed:
+    if report.dismissed:
+        _rule(f"SEEN BY THE MODEL, BUT NOT REPORTED ({len(report.dismissed)})")
+        for item in report.dismissed:
             typer.echo("")
             _text(f"{item.path}:{item.line}" if item.line else "The cited line does not exist")
             _text(item.operation, 5)
             _text(f"Why not: {item.reason}", 5)
 
     _rule("COVERAGE")
-    print_coverage(result.coverage)
-    for error in discovery.errors + reviewed.errors:
+    print_coverage(report.coverage)
+    for error in models.errors:
         row("  Problem", error)
 
 
@@ -123,42 +91,29 @@ def _print_finding(number: int, finding: Finding) -> None:
     typer.echo("")
     _wrap(claim.title, first=f"{number}. ", rest="   ", bold=True)
     severity = typer.style(claim.severity.upper(), fg=_COLORS.get(claim.severity), bold=True)
-    typer.echo(f"   {severity}  {claim.family.replace('_', ' ')}  ({claim.candidate_id})")
-    if review and review.suggested_severity and review.suggested_severity is not claim.severity:
-        _text(f"The reviewer suggests {review.suggested_severity.upper()} instead.")
+    typer.echo(f"   {severity}  {spaced(claim.family)}  ({claim.candidate_id})")
     if score := finding.prioritization:
         _text(f"Priority {score.priority:g} of 100")
-    for change in finding.history:
-        flagged = change.status is FindingStatus.POTENTIAL_ZERO_DAY_PRIVATE_REVIEW_REQUIRED
-        label = "PRIVATE REVIEW REQUIRED" if flagged else f"On the watchlist after {change.stage}"
-        _text(f"{label}: {change.reason}")
+    for note in notes(finding):
+        _text(note)
 
     _section("What could happen", claim.impact)
     _section("What an attacker controls", claim.attacker_input)
     _section("How it works", claim.reasoning)
     _bullets("Only if", claim.preconditions)
 
-    valid = sum(check.status is EvidenceStatus.VALID for check in finding.evidence_checks)
-    _subheading(f"Evidence: {valid} of {len(finding.evidence_checks)} quotes match the file")
+    _subheading(f"Evidence: {quotes_summary(finding)}")
     for check in finding.evidence_checks:
         item = claim.evidence[check.evidence_index]
-        note = "" if check.status is EvidenceStatus.VALID else f"  [{check.status.replace('_', ' ')}]"
-        if check.observed_lines:
-            note += f" really at line {check.observed_lines.start}"
-        line = f":{item.lines.start}" if item.lines else ""
-        _text(f"{_ROLES[item.role]:<15} {item.path}{line}{note}", 5)
+        place, note = location(item, check)
+        _text(f"{ROLES[item.role]:<15} {place}  {note}", 5)
         for code in textwrap.dedent(item.quote).split("\n"):
             _text(code, 21)
 
     if review:
-        _subheading(f"Reviewer ({review.reviewer_model}) {_VERDICTS[review.verdict]}")
+        _subheading(f"Reviewer ({review.reviewer_model}) {VERDICTS[review.verdict]}")
         _text(review.rationale, 5)
-        _bullets("The reviewer's answers", (
-            f"Input reaches the dangerous code: {review.data_flow_exists}",
-            f"An attacker can control the input: {review.input_attacker_controlled}",
-            f"Something in the code stops it: {review.effective_controls_exist}",
-            f"The impact is plausible: {review.impact_plausible}",
-        ))  # fmt: skip
+        _bullets("The reviewer's answers", answers(review))
         _bullets("Still to check", review.missing_evidence)
     else:
         _section("Reviewer", "Not reviewed.")
@@ -172,12 +127,6 @@ def _print_finding(number: int, finding: Finding) -> None:
             _wrap(line, "         ", "           ")
     _bullets("Checks the first model considered", claim.mitigations_considered)
     _bullets("Why it may be wrong", claim.false_positive_considerations)
-
-
-def _reason(finding: Finding, findings: tuple[Finding, ...]) -> str:
-    """The recorded reason. For a duplicate, name the other finding by its title."""
-    other = next((f for f in findings if f.candidate.candidate_id == finding.merged_into), None)
-    return f"same as “{other.candidate.title}”" if other else finding.history[-1].reason
 
 
 def _rule(title: str) -> None:

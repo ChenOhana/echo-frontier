@@ -24,14 +24,17 @@ def result(no_network):
 
 def test_demo_runs_offline_and_covers_the_package(result):
     assert result.coverage.status == "complete"
-    assert result.discovery.errors == ()
+    assert result.metadata.errors == ()
+    assert result.metadata.mode == "offline_synthetic"
 
 
 def test_everything_in_the_demo_is_labelled_synthetic(result):
     assert "synthetic" in result.artifact.ref.name
-    for candidate in result.discovery.candidates:
-        assert candidate.synthetic
-        assert candidate.title.startswith("[SYNTHETIC]")
+    assert len(result.findings) == 5
+    for finding in result.findings:
+        assert finding.candidate.synthetic
+        assert finding.candidate.title.startswith("[SYNTHETIC]")
+        assert finding.advisory is None or finding.advisory.title.startswith("[SYNTHETIC]")
 
 
 def test_each_false_claim_is_removed_for_the_right_reason(result):

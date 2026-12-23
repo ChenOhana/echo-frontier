@@ -42,7 +42,7 @@ def test_no_text_is_lost_at_any_width(width, capsys):
     for text in (*texts.values(), *(t for (t,) in lists.values()), f"rationale {LONG}", f"missing {LONG}"):
         assert text in flat(output)
     assert quote in "".join(output.split())
-    assert "suggests LOW instead" in output
+    assert "suggests LOW instead" in flat(output)
     assert "uncertain" in output
 
 

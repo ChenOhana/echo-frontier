@@ -8,8 +8,9 @@ from .config import Limits, LLMSettings
 from .errors import ConfigError, EchoFrontierError
 from .llm import create_provider
 from .models.package import Ecosystem, PackageRef
+from .models.report import ScanReport
 from .models.source import CoverageStatus
-from .orchestrator import ScanResult, load_source, scan_demo, scan_package
+from .orchestrator import load_source, scan_demo, scan_package
 from .output import heading, print_coverage, print_scan, row
 from .source_analysis import measure_coverage
 
@@ -77,10 +78,10 @@ def scan(
     try:
         llm = create_provider(settings, settings.model)
         reviewer = create_provider(settings, settings.review_model) if settings.review_model else None
-        result = scan_package(ref, limits, llm, reviewer, settings.llm_concurrency)
+        report = scan_package(ref, limits, llm, reviewer, settings.llm_concurrency)
     except EchoFrontierError as error:
         _fail(str(error), EXIT_FAILURE)
-    _show(result)
+    _finish(report)
 
 
 @app.command()
@@ -120,19 +121,19 @@ def inspect(
     typer.echo("\nNo package code was run, no model was called, and nothing was kept on disk.")
 
 
-def _show(result: ScanResult) -> None:
-    """Print the result. Exits non-zero if nothing was analysed, so it cannot pass as clean."""
-    print_scan(result)
-    if result.coverage.status is CoverageStatus.INCONCLUSIVE:
-        _fail("no code was analysed, so this scan says nothing about the package", EXIT_FAILURE)
+def _finish(report: ScanReport) -> None:
+    """Print the report. Exits non-zero if nothing was analysed, so it cannot pass as clean."""
+    print_scan(report)
     typer.echo("\nCONFIDENTIAL: do not publish or forward. Nothing was saved.")
+    if report.coverage.status is CoverageStatus.INCONCLUSIVE:
+        _fail("no code was analysed, so this scan says nothing about the package", EXIT_FAILURE)
 
 
 @app.command()
 def demo() -> None:
     """Run the pipeline offline on a synthetic package. Needs no API key."""
     typer.echo("SYNTHETIC DEMO: invented package, scripted model answers, no network.\n")
-    _show(scan_demo(Limits()))
+    _finish(scan_demo(Limits()))
 
 
 class _Probe(BaseModel):
