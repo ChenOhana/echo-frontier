@@ -236,8 +236,7 @@ def _needs_private_review(
     finding: Finding, severity: SeverityAssessment, confidence: ConfidenceAssessment
 ) -> bool:
     return (
-        not finding.candidate.synthetic
-        and severity.score >= SEVERITY[Severity.HIGH]
+        severity.score >= SEVERITY[Severity.HIGH]
         and confidence.score >= STRONG_CONFIDENCE
         and finding.review is not None  # doubted claims are already on the watchlist
     )

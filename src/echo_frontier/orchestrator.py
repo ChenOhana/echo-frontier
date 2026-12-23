@@ -10,7 +10,7 @@ from uuid import uuid4
 from . import __version__
 from .advisory import draft_advisory
 from .config import Limits
-from .demo import ScriptedDiscovery, ScriptedReviewer, create_artifact
+from .demo import SampleFinder, SampleReviewer, create_artifact
 from .discovery import discover
 from .extraction import build_inventory, extract
 from .fetch import adapter_for
@@ -69,15 +69,16 @@ def scan_package(
     return _analyse(started, *loaded, llm, reviewer, limits, concurrency, tell=tell)
 
 
-def scan_demo(limits: Limits) -> ScanReport:
-    """Run the same stages on the synthetic package, with no network and no real model."""
+def scan_demo() -> ScanReport:
+    """Build the sample report from invented claims. Uses no network and asks no model."""
     started = datetime.now(UTC)
+    limits = Limits(max_request_chars=1)  # one file in each request, so that one can fail
     with tempfile.TemporaryDirectory(prefix="echo-frontier-") as workspace:
         artifact = create_artifact(Path(workspace))
         extracted = extract(artifact, Path(workspace) / "source", limits)
         inventory = build_inventory(extracted, limits)
     source = prepare(inventory, limits)
-    models = ScriptedDiscovery(), ScriptedReviewer()
+    models = SampleFinder(), SampleReviewer()
     return _analyse(started, artifact, inventory, source, *models, limits, synthetic=True)
 
 

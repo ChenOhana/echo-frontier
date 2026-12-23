@@ -1,211 +1,435 @@
 {
-  "dismissed": [
-    {
-      "chunk_id": "index.js",
-      "line": 2,
-      "operation": "[SYNTHETIC] Loading modules with require",
-      "reason": "The module names are fixed strings."
-    }
-  ],
-  "candidates": [
-    {
-      "title": "[SYNTHETIC] Command injection through the project name in createBackup",
-      "family": "command_injection",
-      "severity": "high",
-      "severity_rationale": "The attacker could run commands with the rights of the application.",
-      "reachability": "exposed_partial_path",
-      "attacker_input": "The name argument of the exported createBackup function",
-      "sensitive_operation": "child_process.exec, which starts a shell",
-      "security_boundary": "Application input to the operating system shell",
-      "impact": "Command execution on the server",
-      "reasoning": "createBackup is exported. Its name argument is placed in a shell command without quoting or validation.",
-      "preconditions": [
-        "The application passes end-user text as the project name"
-      ],
-      "mitigations_considered": [
-        "No validation, escaping or argument list is used in this function"
-      ],
-      "false_positive_considerations": [
-        "The application may restrict project names before calling this function"
-      ],
-      "flow_trace": "complete",
-      "input_trust": "external_assumed",
-      "mitigation_analysis": "none_found",
-      "model_reported_confidence": 85,
-      "evidence": [
-        {
-          "role": "source",
-          "chunk_id": "lib/backup.js",
-          "cited_start": 5,
-          "cited_end": 5,
-          "quote": "function createBackup(name, callback) {",
-          "explanation": "The name argument comes from the caller."
-        },
-        {
-          "role": "sink",
-          "chunk_id": "lib/backup.js",
-          "cited_start": 7,
-          "cited_end": 7,
-          "quote": "exec(`tar -czf ${target} projects/${name}`, callback);",
-          "explanation": "The name becomes part of a shell command."
-        }
-      ]
-    },
-    {
-      "title": "[SYNTHETIC] Path traversal through the file name in readUpload",
-      "family": "path_traversal",
-      "severity": "high",
-      "severity_rationale": "The attacker could read files outside the upload folder.",
-      "reachability": "exposed_partial_path",
-      "attacker_input": "The name argument of the exported readUpload function",
-      "sensitive_operation": "fs.readFileSync",
-      "security_boundary": "Upload folder to the rest of the file system",
-      "impact": "Disclosure of server files",
-      "reasoning": "The name argument is resolved to a path and the file at that path is read.",
-      "preconditions": [
-        "The application passes end-user text as the file name"
-      ],
-      "mitigations_considered": [
-        "The function compares the start of the path with the upload folder"
-      ],
-      "false_positive_considerations": [
-        "The prefix check may be sufficient"
-      ],
-      "flow_trace": "complete",
-      "input_trust": "external_assumed",
-      "mitigation_analysis": "insufficient",
-      "model_reported_confidence": 70,
-      "evidence": [
-        {
-          "role": "source",
-          "chunk_id": "lib/uploads.js",
-          "cited_start": 8,
-          "cited_end": 8,
-          "quote": "function readUpload(name) {",
-          "explanation": "The name argument comes from the caller."
-        },
-        {
-          "role": "mitigation",
-          "chunk_id": "lib/uploads.js",
-          "cited_start": 10,
-          "cited_end": 10,
-          "quote": "if (!file.startsWith(ROOT + path.sep)) {",
-          "explanation": "A prefix check on the resolved path."
-        },
-        {
-          "role": "sink",
-          "chunk_id": "lib/uploads.js",
-          "cited_start": 13,
-          "cited_end": 13,
-          "quote": "return fs.readFileSync(file);",
-          "explanation": "The file is read."
-        }
-      ]
-    },
-    {
-      "title": "[SYNTHETIC] Code injection through templates in render",
-      "family": "code_injection",
-      "severity": "critical",
-      "severity_rationale": "The attacker could run code inside the application.",
-      "reachability": "clear_external_path",
-      "attacker_input": "The template argument of the exported render function",
-      "sensitive_operation": "Dynamic code evaluation",
-      "security_boundary": "Application input to the JavaScript runtime",
-      "impact": "Code execution in the application",
-      "reasoning": "The template is compiled into a function and then run.",
-      "preconditions": [],
-      "mitigations_considered": [],
-      "false_positive_considerations": [],
-      "flow_trace": "complete",
-      "input_trust": "external_shown",
-      "mitigation_analysis": "none_found",
-      "model_reported_confidence": 95,
-      "evidence": [
-        {
-          "role": "sink",
-          "chunk_id": "lib/template.js",
-          "cited_start": 3,
-          "cited_end": 3,
-          "quote": "return new Function('values', 'return `' + template + '`')(values);",
-          "explanation": "The template is evaluated as code."
-        }
-      ]
-    },
-    {
-      "title": "[SYNTHETIC] Shell metacharacters in createBackup reach exec",
-      "family": "command_injection",
-      "severity": "medium",
-      "severity_rationale": "The attacker could run commands with the rights of the application.",
-      "reachability": "exposed_partial_path",
-      "attacker_input": "The name argument of the exported createBackup function",
-      "sensitive_operation": "child_process.exec, which starts a shell",
-      "security_boundary": "Application input to the operating system shell",
-      "impact": "Command execution on the server",
-      "reasoning": "createBackup is exported. Its name argument is placed in a shell command without quoting or validation.",
-      "preconditions": [
-        "The application passes end-user text as the project name"
-      ],
-      "mitigations_considered": [
-        "No validation, escaping or argument list is used in this function"
-      ],
-      "false_positive_considerations": [
-        "The application may restrict project names before calling this function"
-      ],
-      "flow_trace": "complete",
-      "input_trust": "external_assumed",
-      "mitigation_analysis": "none_found",
-      "model_reported_confidence": 60,
-      "evidence": [
-        {
-          "role": "source",
-          "chunk_id": "lib/backup.js",
-          "cited_start": 5,
-          "cited_end": 5,
-          "quote": "function createBackup(name, callback) {",
-          "explanation": "The name argument comes from the caller."
-        },
-        {
-          "role": "sink",
-          "chunk_id": "lib/backup.js",
-          "cited_start": 7,
-          "cited_end": 7,
-          "quote": "exec(`tar -czf ${target} projects/${name}`, callback);",
-          "explanation": "The name becomes part of a shell command."
-        }
-      ]
-    },
-    {
-      "title": "[SYNTHETIC] Slow template rendering with very long input in render",
-      "family": "regex_denial_of_service",
-      "severity": "medium",
-      "severity_rationale": "A slow request could delay others.",
-      "reachability": "plausible_unknown_context",
-      "attacker_input": "Possibly the template argument of render",
-      "sensitive_operation": "String replacement with a regular expression",
-      "security_boundary": "Application input to CPU time",
-      "impact": "Slower responses",
-      "reasoning": "Very long templates might take a long time to process.",
-      "preconditions": [
-        "An attacker can choose the template"
-      ],
-      "mitigations_considered": [],
-      "false_positive_considerations": [
-        "The pattern probably runs in linear time"
-      ],
-      "flow_trace": "asserted",
-      "input_trust": "unknown",
-      "mitigation_analysis": "not_analysed",
-      "model_reported_confidence": 90,
-      "evidence": [
-        {
-          "role": "sink",
-          "chunk_id": "lib/template.js",
-          "cited_start": 3,
-          "cited_end": 3,
-          "quote": "return template.replace(/\\{(\\w+)\\}/g, (match, key) =>",
-          "explanation": "The replacement runs over the whole template."
-        }
-      ]
-    }
-  ]
+  "index.js": {
+    "candidates": [],
+    "dismissed": [
+      {
+        "line": 2,
+        "operation": "[SYNTHETIC] Loading modules with require",
+        "reason": "The module names are fixed strings."
+      },
+      {
+        "line": 99,
+        "operation": "[SYNTHETIC] Writing to a log file",
+        "reason": "The model cited a line that does not exist, which is shown as such."
+      }
+    ]
+  },
+  "lib/backup.js": {
+    "candidates": [
+      {
+        "title": "[SYNTHETIC] Command injection through the project name in createBackup",
+        "family": "command_injection",
+        "severity": "high",
+        "severity_rationale": "The attacker could run commands with the rights of the application.",
+        "reachability": "exposed_partial_path",
+        "attacker_input": "The name argument of the exported createBackup function",
+        "sensitive_operation": "child_process.exec, which starts a shell",
+        "security_boundary": "Application input to the operating system shell",
+        "impact": "Command execution on the server",
+        "reasoning": "createBackup is exported. Its name argument is placed in a shell command without quoting or validation.",
+        "preconditions": [
+          "The application passes end-user text as the project name"
+        ],
+        "mitigations_considered": [
+          "No validation, escaping or argument list is used in this function"
+        ],
+        "false_positive_considerations": [
+          "The application may restrict project names before calling this function"
+        ],
+        "flow_trace": "complete",
+        "input_trust": "external_assumed",
+        "mitigation_analysis": "none_found",
+        "model_reported_confidence": 85,
+        "evidence": [
+          {
+            "role": "context",
+            "cited_start": 2,
+            "cited_end": 2,
+            "quote": "const { exec } = require(\"child_process\");",
+            "explanation": "exec runs its text in a shell."
+          },
+          {
+            "role": "source",
+            "cited_start": 5,
+            "cited_end": 5,
+            "quote": "function createBackup(name, callback) {",
+            "explanation": "The name argument comes from the caller."
+          },
+          {
+            "role": "sink",
+            "cited_start": 7,
+            "cited_end": 7,
+            "quote": "exec(`tar -czf ${target} projects/${name}`, callback);",
+            "explanation": "The name becomes part of a shell command."
+          }
+        ]
+      },
+      {
+        "title": "[SYNTHETIC] Shell metacharacters in createBackup reach exec",
+        "family": "command_injection",
+        "severity": "medium",
+        "severity_rationale": "The attacker could run commands with the rights of the application.",
+        "reachability": "exposed_partial_path",
+        "attacker_input": "The name argument of the exported createBackup function",
+        "sensitive_operation": "child_process.exec, which starts a shell",
+        "security_boundary": "Application input to the operating system shell",
+        "impact": "Command execution on the server",
+        "reasoning": "createBackup is exported. Its name argument is placed in a shell command without quoting or validation.",
+        "preconditions": [
+          "The application passes end-user text as the project name"
+        ],
+        "mitigations_considered": [
+          "No validation, escaping or argument list is used in this function"
+        ],
+        "false_positive_considerations": [
+          "The application may restrict project names before calling this function"
+        ],
+        "flow_trace": "complete",
+        "input_trust": "external_assumed",
+        "mitigation_analysis": "none_found",
+        "model_reported_confidence": 60,
+        "evidence": [
+          {
+            "role": "source",
+            "cited_start": 5,
+            "cited_end": 5,
+            "quote": "function createBackup(name, callback) {",
+            "explanation": "The name argument comes from the caller."
+          },
+          {
+            "role": "sink",
+            "cited_start": 7,
+            "cited_end": 7,
+            "quote": "exec(`tar -czf ${target} projects/${name}`, callback);",
+            "explanation": "The name becomes part of a shell command."
+          }
+        ]
+      }
+    ],
+    "dismissed": []
+  },
+  "lib/settings.js": {
+    "candidates": [
+      {
+        "title": "[SYNTHETIC] Prototype pollution through nested settings in mergeSettings",
+        "family": "prototype_pollution",
+        "severity": "medium",
+        "severity_rationale": "The attacker could change default values across the application.",
+        "reachability": "exposed_partial_path",
+        "attacker_input": "The sent argument of the exported mergeSettings function",
+        "sensitive_operation": "Assignment to a property with an attacker-chosen name",
+        "security_boundary": "Request data to shared application state",
+        "impact": "Changed behaviour in other parts of the application",
+        "reasoning": "Every key is copied, and nested objects are merged into existing ones without a check of the name.",
+        "preconditions": [
+          "The application passes parsed request data to this function"
+        ],
+        "mitigations_considered": [
+          "No property name is refused"
+        ],
+        "false_positive_considerations": [
+          "The application may validate settings first"
+        ],
+        "flow_trace": "complete",
+        "input_trust": "external_assumed",
+        "mitigation_analysis": "none_found",
+        "model_reported_confidence": 75,
+        "evidence": [
+          {
+            "role": "source",
+            "cited_start": 3,
+            "cited_end": 3,
+            "quote": "function mergeSettings(target, sent) {",
+            "explanation": "The settings come from the caller."
+          },
+          {
+            "role": "sink",
+            "cited_start": 6,
+            "cited_end": 6,
+            "quote": "target[key] = mergeSettings(target[key] || {}, sent[key]);",
+            "explanation": "The key is used without a check."
+          }
+        ]
+      }
+    ],
+    "dismissed": []
+  },
+  "lib/session.js": {
+    "candidates": [
+      {
+        "title": "[SYNTHETIC] Code execution through a saved session in restoreSession",
+        "family": "unsafe_deserialization",
+        "severity": "critical",
+        "severity_rationale": "The attacker could run code inside the application.",
+        "reachability": "plausible_unknown_context",
+        "attacker_input": "The saved argument of the exported restoreSession function",
+        "sensitive_operation": "vm.runInNewContext, which is not a security barrier",
+        "security_boundary": "Stored data to the JavaScript runtime",
+        "impact": "Code execution in the application",
+        "reasoning": "The saved text is decoded and then evaluated as an expression.",
+        "preconditions": [
+          "An attacker can change a saved session"
+        ],
+        "mitigations_considered": [
+          "A separate vm context is used, but code can escape from it"
+        ],
+        "false_positive_considerations": [
+          "The README says that only the application writes this data"
+        ],
+        "flow_trace": "complete",
+        "input_trust": "external_assumed",
+        "mitigation_analysis": "insufficient",
+        "model_reported_confidence": 80,
+        "evidence": [
+          {
+            "role": "source",
+            "cited_start": 5,
+            "cited_end": 5,
+            "quote": "function restoreSession(saved) {",
+            "explanation": "The saved text comes from the caller."
+          },
+          {
+            "role": "propagation",
+            "cited_start": 6,
+            "cited_end": 6,
+            "quote": "const source = Buffer.from(saved, \"base64\").toString(\"utf8\");",
+            "explanation": "The text is decoded without any check."
+          },
+          {
+            "role": "sink",
+            "cited_start": 3,
+            "cited_end": 3,
+            "quote": "return vm.runInNewContext(`(${source})`);",
+            "explanation": "The decoded text is evaluated."
+          }
+        ]
+      }
+    ],
+    "dismissed": []
+  },
+  "lib/avatar.js": {
+    "candidates": [
+      {
+        "title": "[SYNTHETIC] Requests to internal servers through the address in fetchAvatar",
+        "family": "ssrf",
+        "severity": "medium",
+        "severity_rationale": "The attacker could reach services that are not public.",
+        "reachability": "exposed_partial_path",
+        "attacker_input": "The address argument of the exported fetchAvatar function",
+        "sensitive_operation": "fetch",
+        "security_boundary": "End user to the internal network",
+        "impact": "Access to internal services",
+        "reasoning": "The address becomes a URL, passes one check in another file, and is requested.",
+        "preconditions": [
+          "The application passes end-user text as the address"
+        ],
+        "mitigations_considered": [
+          "allowed() is called first, but its code is in another file"
+        ],
+        "false_positive_considerations": [
+          "allowed() may only accept known hosts"
+        ],
+        "flow_trace": "partial",
+        "input_trust": "external_assumed",
+        "mitigation_analysis": "insufficient",
+        "model_reported_confidence": 65,
+        "evidence": [
+          {
+            "role": "source",
+            "cited_start": 5,
+            "cited_end": 5,
+            "quote": "async function fetchAvatar(address) {",
+            "explanation": "The address comes from the caller."
+          },
+          {
+            "role": "propagation",
+            "cited_start": 6,
+            "cited_end": 6,
+            "quote": "const url = new URL(address);",
+            "explanation": "The text becomes a URL."
+          },
+          {
+            "role": "mitigation",
+            "cited_start": 7,
+            "cited_end": 7,
+            "quote": "if (!allowed(url)) {",
+            "explanation": "A check whose strength is unknown."
+          },
+          {
+            "role": "sink",
+            "cited_start": 10,
+            "cited_end": 10,
+            "quote": "return fetch(url);",
+            "explanation": "The request is sent."
+          }
+        ]
+      }
+    ],
+    "dismissed": []
+  },
+  "lib/uploads.js": {
+    "candidates": [
+      {
+        "title": "[SYNTHETIC] Path traversal through the file name in readUpload",
+        "family": "path_traversal",
+        "severity": "high",
+        "severity_rationale": "The attacker could read files outside the upload folder.",
+        "reachability": "exposed_partial_path",
+        "attacker_input": "The name argument of the exported readUpload function",
+        "sensitive_operation": "fs.readFileSync",
+        "security_boundary": "Upload folder to the rest of the file system",
+        "impact": "Disclosure of server files",
+        "reasoning": "The name argument is resolved to a path and the file at that path is read.",
+        "preconditions": [
+          "The application passes end-user text as the file name"
+        ],
+        "mitigations_considered": [
+          "The function compares the start of the path with the upload folder"
+        ],
+        "false_positive_considerations": [
+          "The prefix check may be sufficient"
+        ],
+        "flow_trace": "complete",
+        "input_trust": "external_assumed",
+        "mitigation_analysis": "insufficient",
+        "model_reported_confidence": 70,
+        "evidence": [
+          {
+            "role": "source",
+            "cited_start": 8,
+            "cited_end": 8,
+            "quote": "function readUpload(name) {",
+            "explanation": "The name argument comes from the caller."
+          },
+          {
+            "role": "mitigation",
+            "cited_start": 10,
+            "cited_end": 10,
+            "quote": "if (!file.startsWith(ROOT + path.sep)) {",
+            "explanation": "A prefix check on the resolved path."
+          },
+          {
+            "role": "sink",
+            "cited_start": 13,
+            "cited_end": 13,
+            "quote": "return fs.readFileSync(file);",
+            "explanation": "The file is read."
+          }
+        ]
+      }
+    ],
+    "dismissed": []
+  },
+  "lib/template.js": {
+    "candidates": [
+      {
+        "title": "[SYNTHETIC] Code injection through templates in render",
+        "family": "code_injection",
+        "severity": "critical",
+        "severity_rationale": "The attacker could run code inside the application.",
+        "reachability": "clear_external_path",
+        "attacker_input": "The template argument of the exported render function",
+        "sensitive_operation": "Dynamic code evaluation",
+        "security_boundary": "Application input to the JavaScript runtime",
+        "impact": "Code execution in the application",
+        "reasoning": "The template is compiled into a function and then run.",
+        "preconditions": [],
+        "mitigations_considered": [],
+        "false_positive_considerations": [],
+        "flow_trace": "complete",
+        "input_trust": "external_shown",
+        "mitigation_analysis": "none_found",
+        "model_reported_confidence": 95,
+        "evidence": [
+          {
+            "role": "sink",
+            "cited_start": 3,
+            "cited_end": 3,
+            "quote": "return new Function('values', 'return `' + template + '`')(values);",
+            "explanation": "The template is evaluated as code."
+          }
+        ]
+      },
+      {
+        "title": "[SYNTHETIC] Slow template rendering with very long input in render",
+        "family": "regex_denial_of_service",
+        "severity": "medium",
+        "severity_rationale": "A slow request could delay others.",
+        "reachability": "plausible_unknown_context",
+        "attacker_input": "Possibly the template argument of render",
+        "sensitive_operation": "String replacement with a regular expression",
+        "security_boundary": "Application input to CPU time",
+        "impact": "Slower responses",
+        "reasoning": "Very long templates might take a long time to process.",
+        "preconditions": [
+          "An attacker can choose the template"
+        ],
+        "mitigations_considered": [],
+        "false_positive_considerations": [
+          "The pattern probably runs in linear time"
+        ],
+        "flow_trace": "asserted",
+        "input_trust": "unknown",
+        "mitigation_analysis": "not_analysed",
+        "model_reported_confidence": 90,
+        "evidence": [
+          {
+            "role": "sink",
+            "cited_start": 3,
+            "cited_end": 3,
+            "quote": "return template.replace(/\\{(\\w+)\\}/g, (match, key) =>",
+            "explanation": "The replacement runs over the whole template."
+          }
+        ]
+      }
+    ],
+    "dismissed": []
+  },
+  "lib/status.js": {
+    "candidates": [
+      {
+        "title": "[SYNTHETIC] Runtime version shown by status",
+        "family": "information_disclosure",
+        "severity": "informational",
+        "severity_rationale": "The version alone does not give access.",
+        "reachability": "exposed_partial_path",
+        "attacker_input": "None: any visitor of the status page sees it",
+        "sensitive_operation": "Returning process.version",
+        "security_boundary": "Server details to the public",
+        "impact": "A visitor learns which runtime version is used",
+        "reasoning": "The version is part of the returned object.",
+        "preconditions": [
+          "The application publishes the result"
+        ],
+        "mitigations_considered": [],
+        "false_positive_considerations": [
+          "Many projects show this on purpose"
+        ],
+        "flow_trace": "complete",
+        "input_trust": "external_assumed",
+        "mitigation_analysis": "none_found",
+        "model_reported_confidence": 60,
+        "evidence": [
+          {
+            "role": "source",
+            "cited_start": 3,
+            "cited_end": 3,
+            "quote": "function status() {",
+            "explanation": "Anyone who can open the page."
+          },
+          {
+            "role": "sink",
+            "cited_start": 4,
+            "cited_end": 4,
+            "quote": "return { ok: true, runtime: process.version };",
+            "explanation": "The version is returned."
+          }
+        ]
+      }
+    ],
+    "dismissed": []
+  },
+  "lib/hosts.js": {
+    "error": "[SYNTHETIC] The model did not answer in time."
+  }
 }

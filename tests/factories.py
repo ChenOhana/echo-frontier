@@ -18,7 +18,7 @@ def make_candidate(**overrides):
     values = dict(
         candidate_id="cand-1",
         package=make_ref(),
-        discovery_model="mock-discovery",
+        discovery_model="another-model",
         synthetic=True,
         title="Synthetic command injection",
         family="command_injection",

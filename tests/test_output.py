@@ -1,7 +1,6 @@
 import pytest
 from factories import cite, make_candidate, make_inventory
 
-from echo_frontier.config import Limits
 from echo_frontier.models.finding import ReviewerAssessment
 from echo_frontier.orchestrator import scan_demo
 from echo_frontier.output import _print_finding, print_scan, row
@@ -52,8 +51,8 @@ def test_untrusted_text_cannot_control_the_terminal(capsys):
 
 
 def test_result_comes_first_and_every_removal_has_a_reason(capsys):
-    print_scan(scan_demo(Limits()))
+    print_scan(scan_demo())
     output = capsys.readouterr().out
-    assert "1 to look at, 1 on the watchlist, 3 removed. None is confirmed." in output.split("──")[0]
+    assert "2 to look at, 4 on the watchlist, 3 removed. None is confirmed." in output.split("──")[0]
     for reason in ("Invalid evidence: The sink", "Rejected by the reviewer: The path", "Duplicate: same as “"):
         assert reason in output

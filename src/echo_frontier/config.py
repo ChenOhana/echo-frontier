@@ -6,6 +6,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from .errors import ConfigError
 
+DEFAULT_BASE_URL = "https://api.openai.com/v1"
+
 
 class Limits(BaseModel):
     """Hard ceilings. The first group protects this machine, the second the budget."""
@@ -41,7 +43,7 @@ class LLMSettings(BaseSettings):
         frozen=True,
     )
 
-    llm_provider: Provider = Provider.OPENAI
+    llm_provider: Provider | None = None
     llm_timeout_seconds: float = Field(default=300, gt=0)
     llm_max_retries: int = Field(default=2, ge=0, le=5)
     llm_concurrency: int = Field(default=4, ge=1, le=16)
@@ -49,7 +51,7 @@ class LLMSettings(BaseSettings):
     openai_api_key: SecretStr | None = None
     openai_model: str | None = None
     openai_review_model: str | None = None
-    openai_base_url: str = "https://api.openai.com/v1"
+    openai_base_url: str = DEFAULT_BASE_URL
 
     claude_model: str | None = None
     claude_review_model: str | None = None
@@ -65,6 +67,13 @@ class LLMSettings(BaseSettings):
             return self.claude_review_model
         return self.openai_review_model
 
+    @model_validator(mode="before")
+    @classmethod
+    def _a_key_alone_is_a_choice(cls, values: dict[str, object]) -> dict[str, object]:
+        if values.get("openai_api_key") and not values.get("llm_provider"):
+            return values | {"llm_provider": Provider.OPENAI}
+        return values
+
     @field_validator("openai_base_url")
     @classmethod
     def _check_base_url(cls, value: str) -> str:
@@ -76,8 +85,8 @@ class LLMSettings(BaseSettings):
 
     @model_validator(mode="after")
     def _check_reviewer_differs(self) -> "LLMSettings":
-        prefix = self.llm_provider.upper()
-        if self.model and self.review_model:
+        if self.llm_provider and self.model and self.review_model:
+            prefix = self.llm_provider.upper()
             if self.model.strip().casefold() == self.review_model.strip().casefold():
                 raise ValueError(
                     f"{prefix}_REVIEW_MODEL must differ from {prefix}_MODEL: "
@@ -85,8 +94,10 @@ class LLMSettings(BaseSettings):
                 )
         return self
 
-    def require_live(self) -> None:
-        """Fail before any download if a live scan could never finish."""
+    def require_model(self) -> None:
+        """Fail early if no model could ever be reached with these settings."""
+        if self.llm_provider is None:
+            raise ConfigError("No model is connected.")
         if self.llm_provider is Provider.CLAUDE:
             needed = {"CLAUDE_MODEL": self.claude_model}
         else:
@@ -94,6 +105,5 @@ class LLMSettings(BaseSettings):
         missing = [name for name, value in needed.items() if not value]
         if missing:
             raise ConfigError(
-                f"The {self.llm_provider} provider needs {' and '.join(missing)}. "
-                "Set it in the environment or .env. LLM_PROVIDER chooses the provider."
+                f"The {self.llm_provider} provider needs {' and '.join(missing)}."
             )

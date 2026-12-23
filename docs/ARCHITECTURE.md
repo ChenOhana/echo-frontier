@@ -56,7 +56,7 @@ Dependency rule: every module imports `models`. `discovery/` and `review/` also 
 class RegistryAdapter(Protocol):
     def fetch(self, ref: PackageRef, dest: Path) -> DownloadedArtifact: ...
 
-class LLMProvider(Protocol):                 # OpenAI-compatible API, Claude Code CLI, or mock
+class LLMProvider(Protocol):                 # OpenAI-compatible API or Claude Code CLI
     def complete(self, system: str, user: str, schema: type[T]) -> Completion[T]: ...
 
 def extract(a: DownloadedArtifact, dest: Path, limits: Limits) -> ExtractedPackage: ...
@@ -171,6 +171,15 @@ and this prototype has none.
     rule. After Ctrl-C nothing is sent again: it also stops the Claude command, which looks like a failure.
 31. **A copy is recognised by its code.** Packages publish the same source several times (`lib/` and builds in
     `dist/`). Two quotes are copies if one contains the other, because the model quotes a line more or less.
+
+32. **Nothing runs without a model** (`connect.py`). Every command first checks for a subscription login or an
+    API key, and asks for one if a person is at the terminal. The check sends nothing to a model. A new choice is
+    tested with a real question before it is saved, so a typing error does not surface in the middle of a scan.
+33. **Tests ask real models.** A stand-in only repeats what we believe a model does. Questions are asked once per
+    run and the answers reused. The cost: the tests need a connected model, use some of its limit, and a
+    model can answer differently one day.
+34. **The demo is a sample, not a scan.** Its claims are invented because no real package shows every status,
+    warning and gap at once. A test checks that nothing is missing from it.
 
 ## Scoring
 

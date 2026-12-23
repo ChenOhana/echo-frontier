@@ -13,7 +13,7 @@ import tempfile
 from collections.abc import Callable
 from typing import Any
 
-from ..errors import ModelAccessError, ModelError, ModelOutputError, ModelUnavailableError
+from ..errors import ConfigError, ModelAccessError, ModelError, ModelOutputError, ModelUnavailableError
 from .base import Completion, Sleep, T, parse_answer, real_sleep, with_retries
 
 _LOCKDOWN = (
@@ -38,7 +38,34 @@ _PASSED_ENV = (
     "SYSTEMROOT", "USERPROFILE", "APPDATA", "LOCALAPPDATA",
 )  # fmt: skip
 
+_NOT_FOUND = "Could not find the Claude Code CLI ({!r}). Install it, or set CLAUDE_CLI to its path."
+_NOT_LOGGED_IN = "Claude Code is not logged in. Run `claude auth login`."
+
 Run = Callable[..., "subprocess.CompletedProcess[str]"]
+
+
+def check_login(command: str) -> None:
+    """Ask the CLI whether it is logged in. This sends nothing to a model."""
+    try:
+        done = subprocess.run(
+            [command, "auth", "status"],
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=30,
+            env=_environment(),
+        )
+        is_logged_in = json.loads(done.stdout)["loggedIn"]
+    except FileNotFoundError as error:
+        raise ConfigError(_NOT_FOUND.format(command)) from error
+    except (subprocess.TimeoutExpired, ValueError, KeyError, TypeError) as error:
+        raise ConfigError("Could not read the login of Claude Code. Run `claude update`.") from error
+    if not is_logged_in:
+        raise ConfigError(_NOT_LOGGED_IN)
+
+
+def _environment() -> dict[str, str]:
+    return {name: os.environ[name] for name in _PASSED_ENV if name in os.environ}
 
 
 class ClaudeCliProvider:
@@ -82,13 +109,10 @@ class ClaudeCliProvider:
                     errors="replace",
                     timeout=self._timeout,
                     cwd=empty,
-                    env={name: os.environ[name] for name in _PASSED_ENV if name in os.environ},
+                    env=_environment(),
                 )
         except FileNotFoundError as error:
-            raise ModelAccessError(
-                f"Could not find the Claude Code CLI ({self._command!r}). "
-                "Install it, or set CLAUDE_CLI to its path."
-            ) from error
+            raise ModelAccessError(_NOT_FOUND.format(self._command)) from error
         except subprocess.TimeoutExpired as error:
             raise ModelUnavailableError(
                 f"Claude did not answer within {self._timeout:.0f} seconds."
@@ -157,8 +181,8 @@ def _require_lockdown(setup: dict[str, Any] | None) -> None:
 def _problem(result: dict[str, Any]) -> ModelError:
     status = result.get("api_error_status")
     text = str(result.get("result", ""))
-    if "run /login" in text or status in (401, 403):
-        return ModelAccessError("Claude Code is not logged in. Run `claude` and use /login.")
+    if "/login" in text or status in (401, 403):
+        return ModelAccessError(_NOT_LOGGED_IN)
     if status == 404:
         return ModelAccessError("Your Claude plan does not offer this model. Check CLAUDE_MODEL.")
     if status == 429 or text.startswith("You've hit your"):

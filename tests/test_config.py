@@ -13,7 +13,7 @@ def test_reads_environment(monkeypatch):
     monkeypatch.setenv("OPENAI_API_KEY", "test-key")
     monkeypatch.setenv("OPENAI_MODEL", "model-a")
     settings = LLMSettings()
-    settings.require_live()
+    settings.require_model()
     assert settings.model == "model-a"
 
 
@@ -23,8 +23,10 @@ def test_unedited_env_example_behaves_like_no_configuration(tmp_path):
 
 
 def test_missing_settings_are_named():
+    with pytest.raises(ConfigError, match="No model is connected"):
+        LLMSettings().require_model()
     with pytest.raises(ConfigError, match="OPENAI_API_KEY and OPENAI_MODEL"):
-        LLMSettings().require_live()
+        LLMSettings(llm_provider="openai").require_model()
 
 
 def test_key_is_not_printed():
@@ -34,7 +36,7 @@ def test_key_is_not_printed():
 @pytest.mark.parametrize("reviewer", ["model-a", "MODEL-A", " model-a "])
 def test_reviewer_must_be_a_different_model(reviewer):
     with pytest.raises(ValidationError, match="not independent review"):
-        LLMSettings(openai_model="model-a", openai_review_model=reviewer)
+        LLMSettings(llm_provider="openai", openai_model="model-a", openai_review_model=reviewer)
 
 
 @pytest.mark.parametrize("url", ["http://example.com/v1", "ftp://example.com", "example.com"])
@@ -67,11 +69,16 @@ def test_provider_selects_its_own_models(monkeypatch):
 
 
 def test_claude_provider_needs_a_model_but_no_key():
-    LLMSettings(llm_provider="claude", claude_model="opus").require_live()
+    LLMSettings(llm_provider="claude", claude_model="opus").require_model()
     with pytest.raises(ConfigError, match="needs CLAUDE_MODEL"):
-        LLMSettings(llm_provider="claude").require_live()
+        LLMSettings(llm_provider="claude").require_model()
 
 
 def test_claude_reviewer_must_differ():
     with pytest.raises(ValidationError, match="CLAUDE_REVIEW_MODEL must differ"):
         LLMSettings(llm_provider="claude", claude_model="opus", claude_review_model="Opus")
+
+
+def test_a_key_alone_chooses_the_api():
+    assert LLMSettings(openai_api_key="test-key").llm_provider == "openai"
+    assert LLMSettings(openai_api_key="test-key", llm_provider="claude").llm_provider == "claude"

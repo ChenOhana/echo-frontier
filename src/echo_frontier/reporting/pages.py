@@ -94,7 +94,8 @@ def _story(report: ScanReport) -> str:
         if removed[status]
     ]
     total, left = len(report.findings), len(report.findings) - len(report.removed)
-    text = f"An AI model made {total} claim{'' if total == 1 else 's'} about this package"
+    source = "This sample has" if report.metadata.mode is ScanMode.OFFLINE_SYNTHETIC else "An AI model made"
+    text = f"{source} {total} claim{'' if total == 1 else 's'} about this package"
     text += f": {_series(parts)}. " if parts else ". "
     if not left:
         return f"{text}None is left to look at. That does not mean the package is safe."

@@ -43,7 +43,7 @@ Phases 0 to 8 are built. Phase 9 is next.
 | 1 | Data models, configuration, command-line skeleton | Built |
 | 2 | Fetch and safe extraction | Built |
 | 3 | Source filtering, secret redaction, chunks, coverage | Built |
-| 4 | AI discovery and offline demo | Built |
+| 4 | AI discovery and sample report | Built |
 | 5 | Evidence checks and independent review | Built |
 | 6 | Scoring and ranking | Built |
 | 7 | Customer advisories and reports | Built |
@@ -52,9 +52,10 @@ Phases 0 to 8 are built. Phase 9 is next.
 
 | Command | Today |
 |---|---|
+| `setup` | Asks how to reach a model, tests your choice and saves it |
 | `check-model` | Sends one tiny question to each configured model, to test your setup |
 | `inspect` | Downloads a real package, and shows what a scan would read, skip and miss |
-| `demo` | Runs every stage on an invented package, offline and without a key |
+| `demo` | Creates a sample report that shows everything a report can contain. It asks no model |
 | `scan` | Asks a real model about a real package, checks and ranks its claims, and saves a report |
 
 More detail: [architecture](docs/ARCHITECTURE.md), [implementation plan](docs/IMPLEMENTATION_PLAN.md),
@@ -66,8 +67,7 @@ Needs Python 3.14. With [uv](https://docs.astral.sh/uv/), which downloads it if 
 
 ```bash
 uv sync
-uv run pytest
-uv run echo-frontier --help
+uv run echo-frontier setup
 ```
 
 With pip 25.1 or later:
@@ -75,8 +75,38 @@ With pip 25.1 or later:
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e . --group dev
-pytest
+echo-frontier setup
 ```
+
+### Connect a model
+
+Echo Frontier does not run without a model. `setup` asks for one of these two, tests your choice with one
+small question for each model, and only then saves it to `.env`:
+
+| Choice | Uses | It asks for |
+|---|---|---|
+| 1. Claude subscription | The [Claude Code](https://code.claude.com/docs) command with your own login. Run `claude auth login` first | Two models. The defaults are `opus` and `sonnet` |
+| 2. API key | Any OpenAI-compatible service, paid for with a key | Address, key, model, and optionally a reviewer |
+
+The second model challenges the claims of the first, so it must be a different one. Every other command checks
+the setup first. If nothing is connected, it asks the same question. Without a terminal, for example in a
+script, it stops with exit code 2 and says what to set. For that case, copy `.env.example` to `.env` and fill
+it in. Never commit `.env`.
+
+The subscription is for running the tool yourself, on your own login. It counts towards your plan's usage
+limits. Claude runs without tools, in an empty directory, because the code it reads is untrusted.
+An `ANTHROPIC_API_KEY` in your environment is ignored, so it is never billed by surprise.
+
+### Run the tests
+
+```bash
+uv run pytest
+```
+
+The tests ask the connected models too, about 30 small requests in two minutes. To see
+how a fault is handled, a test damages a real answer, or raises an error such as "limit used up".
+Two servers are still simulated: npm and PyPI, so that hostile archives can be tested, and the API server in
+`test_llm_openai.py`, which checks how HTTP errors and malformed replies are handled.
 
 ## Try it
 
@@ -84,10 +114,15 @@ pytest
 uv run echo-frontier demo
 ```
 
-The demo needs no network and no key. The package is invented and the model's answers are scripted, but
-every other stage is the real one. Five claims go in. One is ranked to look at first, and one goes to the
-watchlist because little supports it. Three are removed, each with its reason: an invented quote, a check in
-the code that already stops the attack, and a duplicate.
+This creates a sample report. No real scan shows everything at once, so the package, its nine claims and the
+reviews are invented and labelled `[SYNTHETIC]`. The checks, the ranking and the pages are the real ones. You see:
+
+- two claims to look at first, one of them marked for private review
+- four on the watchlist, each for a different reason, such as a quote at the wrong line
+- three removed: an invented quote, a check in the code that already stops the attack, and a duplicate
+- files that were not analysed, a review that failed, and what the model saw but did not report
+
+For real findings, scan a real package as shown below.
 
 ## How findings are ranked
 
@@ -129,22 +164,21 @@ To see what a scan would cover:
 uv run echo-frontier inspect --ecosystem npm --package is-number --version 7.0.0
 ```
 
-This shows what a scan would cover, without running the package or calling a model. No API key is
-needed. For `express` 4.19.2 it prints, among other things:
+This does not run the package or ask a model a question. For `express` 4.19.2 it prints, among other things:
 
 ```text
 A scan would cover
-  Files        13 of 13 readable source files (16 files in the package)
-  Chunks       14 of 14
-  Lines        4,248 of 4,248 (100%)
   Status       complete
+  Files        13 of 13 readable source files (16 files in the package)
+  Lines        4,248 of 4,248 (100%)
+  Chunks       14 of 14
 ```
 
 Large packages are only partly covered. The report says by how much and lists every reason:
 `--max-files` and `--max-chunks` change the limits. Tags such as `latest` are refused, and so are
 packages that publish only compiled files, such as `torch`.
 
-To ask a real model, first connect one as shown below, then:
+To scan it:
 
 ```bash
 uv run echo-frontier scan --ecosystem npm --package is-number --version 7.0.0
@@ -169,23 +203,3 @@ To measure discovery on packages with published vulnerabilities (one or more mod
 ```bash
 uv run python evals/run.py my-label
 ```
-
-## Connect a model
-
-Copy `.env.example` to `.env`, then choose how to reach a model. Never commit `.env`.
-
-| `LLM_PROVIDER` | Uses | Set |
-|---|---|---|
-| `openai` (default) | Any OpenAI-compatible API, paid for with a key | `OPENAI_API_KEY`, `OPENAI_MODEL` |
-| `claude` | The [Claude Code](https://code.claude.com/docs) command, with your own subscription login | `CLAUDE_MODEL`, such as `opus` |
-
-Each has an optional `..._REVIEW_MODEL` for the independent reviewer, which must be a different model.
-Then test the setup:
-
-```bash
-uv run echo-frontier check-model
-```
-
-The `claude` option is for running the tool yourself, on your own login. It counts towards your plan's
-usage limits. Claude runs without tools, in an empty directory, because the code it reads is untrusted.
-An `ANTHROPIC_API_KEY` in your environment is ignored, so it is never billed by surprise.

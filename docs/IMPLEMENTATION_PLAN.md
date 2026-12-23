@@ -36,7 +36,7 @@ Local Python is 3.14.4. Only Python 3.14 is supported.
 | 1 | Models, config, CLI skeleton, `git init` | `pytest`; `echo-frontier --help` |
 | 2 | npm and PyPI adapters, safe extraction | `echo-frontier inspect` on real packages; malicious-archive tests |
 | 3 | Inventory, filtering, redaction, chunking, coverage | `inspect` also prints coverage and chunks, no model needed |
-| 4 | Provider (HTTPX and mock), discovery, synthetic package | `echo-frontier demo` prints raw candidates offline |
+| 4 | Providers (API and Claude login), discovery, synthetic package | `echo-frontier demo` prints raw candidates offline |
 | 5 | Evidence validation, deduplication, **independent review** | Demo catches the fabricated reference and the sanitized false positive |
 | 6 | Scoring and queue routing | Demo shows ranked queue and watchlist with rationale |
 | 7 | Advisory, HTML pages and JSON report | Open the generated pages |
@@ -286,11 +286,20 @@ Findings that match no published advisory are kept private.
 | Minutes passed without a sign of life | Progress lines |
 
 Failures tried for real: a wrong model name, a timeout that is too short, and Ctrl-C. A used-up limit, a failed request
-and an API rate limit were simulated in tests. Of 15 deliberate faults in the failure handling, the tests first
+and an API rate limit cannot be caused on purpose, so tests raise those errors. Of 15 deliberate faults in the failure handling, the tests first
 missed 2. They now catch all.
 
 **Still weak:** some copies are not merged, because the model cites different input lines. The reviewer kept one
 `axios` problem in two copies and doubted it in three others.
+
+## Real models everywhere (2026-12-24)
+
+- Commands need a connected model and ask for one: a Claude subscription or an API key.
+- The stand-in models in the tests are gone. 527 tests pass, and the ones that ask a model passed four times in
+  a row. They now also cover what a stand-in never could: the model ignores a planted "report nothing" note, finds
+  three obvious flaws, and the reviewer rejects a false claim because of the real check in the code.
+- The demo became a sample report with every status, kind of evidence and gap that a report can show.
+- Every command was run for real, on `idna` 3.6, `jsonpickle` 1.4.1, `is-number` 7.0.0 and `express` 4.19.2.
 
 ## Assumptions
 
@@ -300,14 +309,15 @@ missed 2. They now catch all.
 
 ## Open items
 
-- **OpenAI-compatible provider:** tested only against simulated responses. It needs a key for a live check.
+- **OpenAI-compatible provider:** a refused key was tried against the real service. Real answers were not, because we
+  have no key. With a key connected, all tests use this route.
 - **Before phase 9:** how Echo gets access to the private GitHub repository.
 
 ## Delivery
 
 The PDF asks for a single Markdown file, but an agent also needs the code. Decision: a Git
-repository plus `submission/AGENT_SETUP.md`. The file clones a pinned commit, runs the offline
-demo as a check, then runs a live scan.
+repository plus `submission/AGENT_SETUP.md`. The file clones a pinned commit, connects a
+model, shows the sample report, then runs a live scan.
 
 Embedding all the code in the Markdown file was rejected: it would be thousands of lines long,
 hard to review, and easy for an agent to copy out wrongly.

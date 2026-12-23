@@ -21,6 +21,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from echo_frontier.config import Limits, LLMSettings
+from echo_frontier.connect import connected_settings
 from echo_frontier.discovery import discover
 from echo_frontier.errors import EchoFrontierError
 from echo_frontier.llm import create_provider
@@ -56,8 +57,7 @@ def main() -> None:
     parser.add_argument("--skip", action="append", default=[], metavar="NAME@VERSION")
     args = parser.parse_args()
 
-    settings = LLMSettings()
-    settings.require_live()
+    settings = connected_settings()
     cases = [
         case
         for case in json.loads((HERE / "cases.json").read_text())
