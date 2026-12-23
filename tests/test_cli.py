@@ -140,7 +140,9 @@ def test_scan_saves_a_live_report(scanned, tmp_path):
     assert report["metadata"]["mode"] == "live"
     assert report["metadata"]["discovery_models"] == ["real-model"]
     assert folder.name in result.output
-    assert "SYNTHETIC" not in (folder / "report.md").read_text()
+    assert "SYNTHETIC" not in (folder / "researcher-report.html").read_text()
+    assert not (folder / "customer-advisory.html").exists()
+    assert "not created, because no finding is strong enough" in result.output
 
 
 def test_the_result_is_printed_even_if_it_cannot_be_saved(tmp_path):
@@ -154,8 +156,8 @@ def test_the_result_is_printed_even_if_it_cannot_be_saved(tmp_path):
 def test_scan_fails_when_the_model_never_answered(scanned, tmp_path):
     result = scanned(ModelAccessError("limit used up"))
     assert result.exit_code == 1
-    (report,) = tmp_path.glob("reports/scans/*/report.md")
-    assert "**Inconclusive.**" in report.read_text()
+    (report,) = tmp_path.glob("reports/scans/*/researcher-report.html")
+    assert "<b>Inconclusive.</b>" in report.read_text()
     assert "limit used up" in result.output
     assert "says nothing about the package" in result.output
 

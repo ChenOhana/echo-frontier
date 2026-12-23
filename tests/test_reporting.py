@@ -1,10 +1,13 @@
+import base64
+import hashlib
 import json
 import re
 import stat
+from collections import Counter
+from html.parser import HTMLParser
 
 import pytest
 from factories import cite, make_candidate, make_inventory
-from markdown_it import MarkdownIt
 from test_models_report import make_report
 
 from echo_frontier.advisory import draft_advisory
@@ -13,25 +16,27 @@ from echo_frontier.models.finding import DismissedOperation, FindingStatus, Revi
 from echo_frontier.models.source import SkippedFile
 from echo_frontier.orchestrator import scan_demo
 from echo_frontier.prioritization import prioritize
-from echo_frontier.reporting import render, save
-from echo_frontier.reporting.escape import block, inline
+from echo_frontier.reporting import customer_advisory, researcher_report, save
+from echo_frontier.reporting.text import rich
 from echo_frontier.validation import validate
 
 PRIVATE = FindingStatus.POTENTIAL_ZERO_DAY_PRIVATE_REVIEW_REQUIRED
+BANNER = "DRAFT — UNVERIFIED — NOT FOR DISTRIBUTION"
 HOSTILE = [
-    "![x](https://evil.example/a.png)",
-    "[click](https://evil.example)",
-    r"\[click\](https://evil.example) \<b> \\[x\\](y) !\[x](y)",
-    "<img src=https://evil.example>",
+    "<script>alert(1)</script>",
+    "<img src=x onerror=alert(1)>",
+    "\"><svg onload=alert(1)>",
+    "' onmouseover='alert(1)",
+    "</pre></section></article><h1>Fake heading</h1>",
+    "</style><style>body{display:none}</style>",
+    "</title><meta http-equiv=refresh content='0;url=https://evil.example'>",
     "<!-- hidden",
-    "https://evil.example www.evil.example <https://evil.example>",
-    "\n\n# Fake heading\n\nFake\n====\n\n---\n",
-    "\n```\n# escaped the block\n~~~\n",
-    "| a | b |\n|---|---|\n| c | d |",
-    "`` ` ``` <b>x</b> `![x](y)` \\`<img src=x>`",
-    "**![x](https://evil.example)** ** a ** ***b***",
-    "\n    indented code\n> quote\n1. one\n+ two\n[ref]: https://evil.example\n[ref]",
-    "\x1b[2J\u202egnp.exe\u2028\u0085&lt;b&gt; &#60;b&#62;",
+    "<a href=javascript:alert(1)>click</a>",
+    "**<b onclick=x>bold</b>** `<i>code</i>` **`<u>`**",
+    "- <li onclick=x>\n- `</code><img src=x>`",
+    "{{ 7 * 7 }} {% raw %} {{ report }}",
+    "&lt;b&gt; &#60;script&#62;",
+    "\x1b[2J\u202egnp.exe\u2028\u0085\u200b",
 ]
 
 
@@ -67,93 +72,181 @@ def report_with(text, *, synthetic=True):
     )
 
 
-def tokens(markdown):
-    parsed = MarkdownIt("commonmark").enable(["table", "strikethrough"]).parse(markdown)
-    return [t for token in parsed for t in (token, *(token.children or ()))]
+class Page(HTMLParser):
+    """Collects what a browser would act on."""
+
+    def __init__(self, html):
+        super().__init__()
+        self.tags, self.attributes, self.text = Counter(), [], []
+        self.feed(html)
+
+    def handle_starttag(self, tag, attrs):
+        self.tags[tag] += 1
+        self.attributes += [(tag, name, value) for name, value in attrs]
+
+    def handle_data(self, data):
+        if self.lasttag != "style":
+            self.text.append(data)
+
+    @property
+    def words(self):
+        return " ".join(" ".join(self.text).split())
+
+
+def both_pages(report):
+    return researcher_report(report), customer_advisory([report.findings[0].advisory])
+
+
+FORMATTING = {"p", "ul", "li", "strong", "code"}  # what text may add, without attributes
 
 
 @pytest.mark.parametrize("text", [*HOSTILE, "\n".join(HOSTILE)])
-def test_package_and_model_text_cannot_change_the_report(text):
-    markdown = render(report_with(text))
-    found, normal = tokens(markdown), tokens(render(report_with("plain")))
-    kinds = [token.type for token in found]
-    for active in ("link_open", "image", "html_inline", "html_block", "code_block"):
-        assert active not in kinds
-    for structure in ("heading_open", "table_open", "fence", "blockquote_open", "hr", "ordered_list_open"):
-        assert kinds.count(structure) == [t.type for t in normal].count(structure), structure
-    prose = re.sub(r"^(`{3,})text\n.*?^\1$", "", markdown, flags=re.MULTILINE | re.DOTALL)
-    assert not re.search(r"(?<!\\)://|www\.", re.sub(r"`[^`\n]+`", "", prose))
-    assert all(c.isprintable() or c == "\n" for c in markdown)
+def test_package_and_model_text_cannot_change_the_page(text):
+    for html, normal in zip(both_pages(report_with(text)), both_pages(report_with("x")), strict=True):
+        page, expected = Page(html), Page(normal)
+        for tag in page.tags.keys() | expected.tags.keys():
+            if tag not in FORMATTING:
+                assert page.tags[tag] == expected.tags[tag], tag
+        assert page.attributes == expected.attributes
+        assert all(c.isprintable() or c == "\n" for c in html)
+        assert html.count("<!--") == 0
 
 
-def test_text_cannot_add_a_table_cell():
-    assert inline("a | b \\| c") == r"a \| b \\\| c"
+def test_pages_have_no_scripts_and_load_nothing():
+    for html in both_pages(report_with("plain")):
+        page = Page(html)
+        assert not page.tags.keys() & {"script", "img", "link", "iframe", "object", "form", "base"}
+        for tag, name, value in page.attributes:
+            assert name not in ("src", "style") and not name.startswith("on")
+            assert name != "href" or value.startswith("#")
+        style = re.search("<style>(.*?)</style>", html, re.DOTALL)[1]
+        assert "url(" not in style and "@import" not in style
+        digest = base64.b64encode(hashlib.sha256(style.encode()).digest()).decode()
+        (policy,) = [v for _, name, v in page.attributes if name == "content" and "default-src" in v]
+        assert policy.startswith(f"default-src 'none'; style-src 'sha256-{digest}'")
+
+
+def test_every_link_leads_somewhere():
+    page = Page(researcher_report(scan_demo(Limits())))
+    ids = [value for _, name, value in page.attributes if name == "id"]
+    assert len(ids) == len(set(ids))
+    assert {v[1:] for _, name, v in page.attributes if name == "href"} <= set(ids)
 
 
 def test_simple_formatting_from_the_reviewer_survives():
-    text = "I could not.\n- **Flow:** `a|b` reaches exec\n- next\n1. first"
-    assert block(text) == "I could not.\n\n- **Flow:** `a|b` reaches exec\n- next\n\n1\\. first"
-    assert inline("**a** `b`") == "\\*\\*a\\*\\* \\`b\\`"
+    assert rich("I could not.\n- **Flow:** `a<b` runs\n- **`x`**\n\n1. first *one*") == (
+        "<p>I could not.</p><ul><li><strong>Flow:</strong> <code>a&lt;b</code> runs</li>"
+        "<li><strong><code>x</code></strong></li></ul><p>1. first *one*</p>"
+    )
 
 
-def test_the_report_answers_what_a_reader_needs():
-    report = scan_demo(Limits())
-    text = render(report)
+def test_lists_and_titles_show_code_as_code():
+    page = Page(researcher_report(make_report(*report_with("`only` this").findings)))
+    assert page.tags["code"] > 10
+    assert page.words.count("`only` this") == 2  # the quoted source and the model's name
+
+
+def test_the_researcher_report_answers_what_a_reader_needs():
+    words = Page(researcher_report(scan_demo(Limits()))).words
     order = [
-        "CONFIDENTIAL", "SYNTHETIC DEMO", "## Executive summary",
-        "1 to look at, 1 on the watchlist, 3 removed", "## Look at first", "2 of 2 quotes match",
-        "lib/backup.js:7", "The reviewer (scripted-mock-reviewer)", "#### Why this priority",
-        "#### Why it may be wrong", "## Watchlist", "suggests LOW instead", "below 40",
-        "## How the ranking works", "## Draft customer advisories",
-        "DRAFT — UNVERIFIED — NOT FOR DISTRIBUTION", "gather more evidence before using",
-        "## Removed claims", "says it is wrong", "quote not found", "Duplicate: same as",
-        "## Seen by the model, but not reported", "## Package and scan", "SHA-256",
-        "## Coverage and limitations", "cannot tell you",
+        "CONFIDENTIAL", "SYNTHETIC DEMO", "Look at first 1", "Watchlist 1", "Removed 3",
+        "Code covered 100% complete", "What happened to all 5 claims", "Ranked findings",
+        "Why priority 81.5", "2 of 2 quotes match", "lib/backup.js:7", "matches the file",
+        "The reviewer tried to disprove it", "The reviewer's full reasoning", "Why it may be wrong",
+        "suggests LOW instead", "below 40", "held back until there is more evidence", BANNER,
+        "Removed claims", "Rejected by the reviewer", "quote not found", "same as",
+        "Seen by the model, but not reported", "Coverage and limits", "cannot tell you", "SHA-256",
     ]  # fmt: skip
-    positions = [text.find(item) for item in order]
-    assert -1 not in positions
-    assert positions == sorted(positions)
-    assert text.count("DRAFT — UNVERIFIED — NOT FOR DISTRIBUTION") == 2
+    position = 0
+    for item in order:
+        position = words.find(item, position)
+        assert position >= 0, item
+
+
+def test_nothing_internal_reaches_the_customer(tmp_path):
+    saved = save(scan_demo(Limits()), tmp_path)
+    page = Page(saved.customer.read_text())
+    assert BANNER in page.words
+    assert "Possible command injection in synthetic-demo-package" in page.words
+    assert "No verified fix is available." in page.words
+    for internal in (
+        "backup", "exec", "81.5", "riority", "onfidence", "eviewer", "scripted", "atchlist",
+        "slow text matching", "readUpload", "emoved", "CONFIDENTIAL",
+    ):  # fmt: skip
+        assert internal not in page.words, internal
+
+
+def test_only_strong_findings_get_a_customer_file(tmp_path):
+    report = scan_demo(Limits())
+    weak = report.model_copy(update={"findings": report.watchlist + report.removed})
+    saved = save(weak, tmp_path)
+    assert saved.customer is None
+    assert sorted(p.name for p in saved.json.parent.iterdir()) == [
+        "report.json",
+        "researcher-report.html",
+    ]
+
+
+def test_customers_see_the_same_advice_once_with_the_higher_severity():
+    draft = scan_demo(Limits()).actionable[0].advisory
+    worse = draft.model_copy(update={"advisory_id": "DRAFT-2", "provisional_severity": "critical"})
+    page = Page(customer_advisory([draft, worse]))
+    assert page.tags["article"] == 1
+    assert "critical" in page.words
+    assert f"{draft.advisory_id}, DRAFT-2" in page.words
+    other = draft.model_copy(update={"title": "Another problem"})
+    assert Page(customer_advisory([draft, other])).tags["article"] == 2
 
 
 def test_an_empty_result_is_not_called_safe():
-    text = render(make_report())
-    assert "No candidates were reported. That does not mean the package is safe." in text
-    assert "Draft customer advisories" not in text
+    words = Page(researcher_report(make_report())).words
+    assert "No candidates were reported. That does not mean the package is safe." in words
+    assert "Ranked findings" not in words
+
+
+def test_an_inconclusive_scan_shows_no_reassuring_numbers():
+    report = make_report()
+    coverage = report.coverage.model_copy(update={"code_files_analyzed": 0})
+    words = Page(researcher_report(report.model_copy(update={"coverage": coverage}))).words
+    assert "Inconclusive. No code was analysed" in words
+    assert "Look at first" not in words
+    assert "No candidates were reported" not in words
 
 
 def test_a_likely_unknown_vulnerability_is_flagged_first():
     (finding,) = report_with("plain", synthetic=False).findings
     flagged = finding.model_copy(update={"status": PRIVATE})
-    assert "Private review required" not in render(make_report(finding))
-    summary = render(make_report(flagged)).split("## Look at first")[0]
-    assert "**Private review required for 1.**" in summary
+    assert "Private review required" not in researcher_report(make_report(finding))
+    summary = Page(researcher_report(make_report(flagged))).words.split("Ranked findings")[0]
+    assert "Private review required for 1." in summary
     assert "Do not open a public issue" in summary
 
 
 def test_missing_review_and_partial_coverage_are_stated():
-    report = report_with("plain")
-    assert "**Coverage is partial.**" in render(report)
-    assert "**No independent review.**" in render(report)
-    assert "**No independent review.**" not in render(scan_demo(Limits()))
+    words = Page(researcher_report(report_with("plain"))).words
+    assert "Coverage is partial." in words
+    assert "No independent review." in words
+    demo = Page(researcher_report(scan_demo(Limits()))).words
+    assert "Coverage is partial." not in demo
+    assert "No independent review." not in demo
 
 
-def test_a_long_list_of_gaps_says_what_it_leaves_out():
-    skipped = tuple(SkippedFile(path=f"f{n}.bin", reason="binary") for n in range(130))
+def test_every_skipped_file_is_listed():
+    gaps = tuple(SkippedFile(path=f"f{n}.bin", reason="binary") for n in range(130))
+    skipped = (*gaps, SkippedFile(path="docs/a.md", reason="example_or_docs"))
     report = make_report()
-    report = report.model_copy(
-        update={"coverage": report.coverage.model_copy(update={"skipped": skipped})}
-    )
-    text = render(report)
-    assert "f99.bin" in text
-    assert "f100.bin" not in text
-    assert "30 more are not shown here" in text
+    coverage = report.coverage.model_copy(update={"skipped": skipped})
+    words = Page(researcher_report(report.model_copy(update={"coverage": coverage}))).words
+    assert "Binary (130)" in words
+    assert "f129.bin" in words
+    assert "docs/a.md" in words.split("Left out on purpose")[1]
 
 
 def test_files_are_private_complete_and_never_overwritten(tmp_path):
     report = report_with("\n".join(HOSTILE))
     saved = save(report, tmp_path / "new" / "reports")
-    assert stat.S_IMODE(saved.markdown.parent.stat().st_mode) == 0o700
+    assert stat.S_IMODE(saved.json.parent.stat().st_mode) == 0o700
+    assert None not in saved
     for path in saved:
         assert stat.S_IMODE(path.stat().st_mode) == 0o600
     raw = saved.json.read_text(encoding="utf-8")
@@ -170,4 +263,4 @@ def test_a_scoped_name_stays_inside_the_folder(tmp_path):
     report = make_report()
     ref = report.artifact.ref.model_copy(update={"name": "@scope/../../pkg"})
     report = report.model_copy(update={"artifact": report.artifact.model_copy(update={"ref": ref})})
-    assert save(report, tmp_path).markdown.parent.parent == tmp_path
+    assert save(report, tmp_path).json.parent.parent == tmp_path

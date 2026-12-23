@@ -1,4 +1,4 @@
-"""Words shared by the terminal and the Markdown report, so that both say the same."""
+"""Words shared by the terminal and the HTML report, so that both say the same."""
 
 from collections import Counter
 from collections.abc import Sequence
@@ -83,12 +83,12 @@ def location(item: FindingEvidence, check: EvidenceCheck) -> tuple[str, str]:
     return place, note
 
 
-def answers(review: ReviewerAssessment) -> tuple[str, ...]:
+def answers(review: ReviewerAssessment) -> tuple[tuple[str, str], ...]:
     return (
-        f"Input reaches the dangerous code: {review.data_flow_exists}",
-        f"An attacker can control the input: {review.input_attacker_controlled}",
-        f"Something in the code stops it: {review.effective_controls_exist}",
-        f"The impact is plausible: {review.impact_plausible}",
+        ("Input reaches the dangerous code", review.data_flow_exists),
+        ("An attacker can control the input", review.input_attacker_controlled),
+        ("Something in the code stops it", review.effective_controls_exist),
+        ("The impact is plausible", review.impact_plausible),
     )
 
 

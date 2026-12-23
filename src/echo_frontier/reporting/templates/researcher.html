@@ -1,0 +1,260 @@
+{% extends "base.html" %}
+{% import "parts.html" as ui %}
+{% set ref = report.artifact.ref %}
+{% set scan = report.metadata %}
+{% block title %}Scan report: {{ ref.name }} {{ ref.version }}{% endblock %}
+
+{% macro review_panel(review) %}
+<dl class="answers">
+{% for question, answer in wording.answers(review) %}
+<div class="{{ answer }}"><dt>{{ question }}</dt><dd>{{ answer }}</dd></div>
+{% endfor %}
+</dl>
+<details><summary>The reviewer's full reasoning</summary><div class="prose">{{ review.rationale|rich }}</div></details>
+{% if review.missing_evidence %}
+<details><summary>Still to check ({{ review.missing_evidence|length }})</summary>{{ ui.bullets(review.missing_evidence) }}</details>
+{% endif %}
+{% endmacro %}
+
+{% macro finding_card(number, finding, weak) %}
+{% set claim = finding.candidate %}
+{% set score = finding.prioritization %}
+<article class="finding {{ score.severity.level }}" id="finding-{{ number }}">
+<header>
+<div>
+<p class="tags">{{ ui.severity(score.severity.level) }}<span class="tag">{{ claim.family|spaced }}</span><span class="tag">unverified</span></p>
+<h3><span class="number">{{ number }}</span>{{ claim.title|line }}</h3>
+</div>
+<p class="priority"><b>{{ score.priority|num }}</b><span>priority</span></p>
+</header>
+{% for note in wording.notes(finding) %}
+<p class="note{{ ' alert' if note.startswith('PRIVATE') }}">{{ note|line }}</p>
+{% endfor %}
+<div class="columns">
+<div class="prose">
+<h4>What could happen</h4>{{ claim.impact|rich }}
+<h4>What an attacker controls</h4>{{ claim.attacker_input|rich }}
+<h4>How it works</h4>{{ claim.reasoning|rich }}
+{% if claim.preconditions %}<h4>Only if</h4>{{ ui.bullets(claim.preconditions) }}{% endif %}
+</div>
+<aside class="score">
+<h4>Why priority {{ score.priority|num }}</h4>
+<dl>
+{% for name, part, weight in [("Severity", score.severity, 45), ("Reachability", score.reachability, 30), ("Confidence", score.confidence, 25)] %}
+<div><dt>{{ name }} <small>counts {{ weight }}%</small></dt><dd>{{ part.score|num }}</dd>{{ ui.bar(part.score) }}</div>
+{% endfor %}
+</dl>
+<details><summary>Reasons for each score</summary>
+<p><b>Severity {{ score.severity.score|num }}.</b> {{ score.severity.rationale|line }}</p>
+<p><b>Reachability {{ score.reachability.score|num }}.</b> {{ score.reachability.rationale }}</p>
+<p><b>Confidence {{ score.confidence.score|num }}.</b></p>
+{{ ui.bullets(score.confidence.rationale.split("\n")) }}
+<p class="soft">{{ score.rationale }} = {{ score.priority|num }}</p>
+</details>
+</aside>
+</div>
+
+<section class="evidence">
+<h4>Evidence <span class="soft">{{ wording.quotes_summary(finding) }}</span></h4>
+<ol>
+{% for check in finding.evidence_checks %}
+{% set item = claim.evidence[check.evidence_index] %}
+{% set place, problem = wording.location(item, check) %}
+<li class="{{ item.role }}">
+<p class="where"><b>{{ wording.ROLES[item.role] }}</b><span>{{ place }}</span><em{% if problem %} class="bad"{% endif %}>{{ problem or "matches the file" }}</em></p>
+<pre>{{ item.quote|code }}</pre>
+{% if item.explanation %}<div class="soft">{{ item.explanation|rich }}</div>{% endif %}
+</li>
+{% endfor %}
+</ol>
+</section>
+
+<section class="review">
+{% if finding.review %}
+<h4>The reviewer {{ wording.VERDICTS[finding.review.verdict] }} <span class="soft">{{ finding.review.reviewer_model }}</span></h4>
+{{ review_panel(finding.review) }}
+{% else %}
+<h4>Not reviewed</h4><p>No second model challenged this claim.</p>
+{% endif %}
+</section>
+
+{% if claim.false_positive_considerations %}
+<section class="doubts"><h4>Why it may be wrong</h4>{{ ui.bullets(claim.false_positive_considerations) }}</section>
+{% endif %}
+<section class="more">
+{% if claim.mitigations_considered %}
+<details><summary>Checks the first model considered ({{ claim.mitigations_considered|length }})</summary>{{ ui.bullets(claim.mitigations_considered) }}</details>
+{% endif %}
+{% if weak and finding.advisory %}
+<details><summary>Draft customer advisory, held back until there is more evidence</summary>
+<div class="advisory"><p class="draft">{{ finding.advisory.banner }}</p>{{ ui.advisory(finding.advisory, [finding.advisory.advisory_id]) }}</div></details>
+{% elif finding.advisory %}
+<p class="soft">Draft customer advisory {{ finding.advisory.advisory_id }} is in <code>customer-advisory.html</code>.</p>
+{% endif %}
+</section>
+</article>
+{% endmacro %}
+
+{% macro skipped(title, groups) %}
+{% if groups %}
+<h3>{{ title }}</h3>
+{% for reason, files in groups.items() %}
+<details><summary>{{ reason|spaced|capitalize }} ({{ "{:,}".format(files|length) }})</summary>
+<ul class="files">{% for skip in files %}<li>{{ skip.path }}{% if skip.detail %} <span class="soft">{{ skip.detail }}</span>{% endif %}</li>{% endfor %}</ul></details>
+{% endfor %}
+{% endif %}
+{% endmacro %}
+
+{% block body %}
+<body class="researcher">
+<nav aria-label="Report sections">
+<p class="brand">Echo Frontier<span>Researcher report</span></p>
+<a href="#overview">Overview</a>
+{% if ranked %}<p>Findings</p>{% endif %}
+{% for finding in ranked %}
+<a href="#finding-{{ loop.index }}"><i class="{{ finding.prioritization.severity.level }}"></i><span>{{ loop.index }}. {{ finding.candidate.title|line }}</span></a>
+{% endfor %}
+<p>Background</p>
+{% if report.removed %}<a href="#removed">Removed claims<b>{{ report.removed|length }}</b></a>{% endif %}
+{% if report.dismissed %}<a href="#dismissed">Not reported<b>{{ report.dismissed|length }}</b></a>{% endif %}
+<a href="#coverage">Coverage and limits</a>
+<a href="#scan">Package and scan</a>
+</nav>
+
+<div class="page">
+<p class="secret">{{ report.confidentiality }}</p>
+<header class="masthead" id="overview">
+<p>{{ registry }} package{% if synthetic %}<span class="demo">SYNTHETIC DEMO: invented package, scripted model answers</span>{% endif %}</p>
+<h1>{{ ref.name }} <span>{{ ref.version }}</span></h1>
+<p>Scanned {{ scan.started_at.strftime("%d %B %Y, %H:%M") }} UTC. Scan {{ scan.scan_id }}</p>
+</header>
+
+<main>
+{% if inconclusive %}
+<p class="callout alert"><b>Inconclusive.</b> No code was analysed, so this says nothing about the package's safety.</p>
+{% else %}
+{% if private_count %}
+<p class="callout alert"><b>Private review required for {{ private_count }}.</b> This could be an unpublished vulnerability. Share it only privately with the Echo team. Do not open a public issue.</p>
+{% endif %}
+<dl class="tiles">
+<div class="first"><dt>Look at first</dt><dd>{{ report.actionable|length }}</dd><dd>none is confirmed</dd></div>
+<div class="watch"><dt>Watchlist</dt><dd>{{ report.watchlist|length }}</dd><dd>need more evidence</dd></div>
+<div class="removed"><dt>Removed</dt><dd>{{ report.removed|length }}</dd><dd>with the reason kept</dd></div>
+<div class="covered"><dt>Code covered</dt><dd>{{ covered }}%</dd><dd>{{ report.coverage.status }}</dd></div>
+</dl>
+{% if partial %}<p class="callout"><b>Coverage is partial.</b> Some files were not analysed. <a href="#coverage">See which</a></p>{% endif %}
+{% if report.findings and not scan.review_models %}<p class="callout"><b>No independent review.</b> No second model challenged these claims.</p>{% endif %}
+
+{% if report.findings %}
+<section class="card">
+<h2>What happened to {{ "the claim" if report.candidate_count == 1 else "all %d claims"|format(report.candidate_count) }}</h2>
+<svg class="split" viewBox="0 0 {{ report.candidate_count }} 1" preserveAspectRatio="none" aria-hidden="true">
+{% set ns = namespace(x=0) %}
+{% for kind, label, count in outcomes %}<rect class="{{ kind }}" x="{{ ns.x }}" width="{{ count }}" height="1"/>{% set ns.x = ns.x + count %}{% endfor %}
+</svg>
+<ul class="legend">{% for kind, label, count in outcomes %}<li class="{{ kind }}"><i></i>{{ label }} <b>{{ count }}</b></li>{% endfor %}</ul>
+</section>
+{% else %}
+<p class="callout"><b>No candidates were reported.</b> That does not mean the package is safe.</p>
+{% endif %}
+
+{% if ranked %}
+<section class="card">
+<h2>Ranked findings</h2>
+<table>
+<thead><tr><th>#</th><th>Finding</th><th>Severity</th><th>Confidence</th><th>Priority</th></tr></thead>
+<tbody>
+{% for finding in ranked %}
+{% set score = finding.prioritization %}
+<tr>
+<td>{{ loop.index }}</td>
+<td>{% if loop.index > report.actionable|length %}<span class="tag watch">watchlist</span>{% endif %}<a href="#finding-{{ loop.index }}">{{ finding.candidate.title|line }}</a></td>
+<td>{{ ui.severity(score.severity.level) }}</td>
+<td data-label="Confidence"><span class="meter">{{ score.confidence.score|num }}{{ ui.bar(score.confidence.score) }}</span></td>
+<td data-label="Priority"><span class="meter strong">{{ score.priority|num }}{{ ui.bar(score.priority, "strong") }}</span></td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+<details><summary>How the ranking works</summary>
+<p>Priority = 0.45 × severity + 0.30 × reachability + 0.25 × confidence, each from 0 to 100. It says what to look at first. It is not a probability and not a CVSS score.</p>
+<ul>
+<li><b>Severity</b> is the harm if the finding is real. If the models disagree, the lower counts.</li>
+<li><b>Reachability</b> is how plausibly an attacker gets there.</li>
+<li><b>Confidence</b> is how well the evidence supports the finding. It comes from checked quotes and structured answers, not from how sure a model says it is.</li>
+<li>A finding goes to the <b>watchlist</b> if its confidence is below 40, if no way to reach it was shown, if it is informational only, or if a check or the reviewer raised a doubt.</li>
+</ul></details>
+</section>
+{% endif %}
+{% endif %}
+
+{% for finding in report.actionable %}
+{% if loop.first %}<h2 class="group">Look at first</h2>{% endif %}
+{{ finding_card(loop.index, finding, false) }}
+{% endfor %}
+{% for finding in report.watchlist %}
+{% if loop.first %}<h2 class="group">Watchlist</h2><p class="soft">These need more evidence before anyone acts on them.</p>{% endif %}
+{{ finding_card(loop.index + report.actionable|length, finding, true) }}
+{% endfor %}
+
+{% if report.removed %}
+<section class="card" id="removed">
+<h2>Removed claims</h2>
+<p class="soft">Kept here so that every removal can be questioned. <code>report.json</code> has the full text of each claim.</p>
+{% for finding in report.removed %}
+{% set kind, _, reason = wording.removal(finding, report.findings).partition(": ") %}
+<div class="gone"><p class="tags"><span class="tag">{{ kind }}</span></p>
+<h3>{{ finding.candidate.title|line }}</h3>
+{% if finding.review and finding.status == "REJECTED_BY_REVIEW" %}{{ review_panel(finding.review) }}{% else %}{{ reason|rich }}{% endif %}</div>
+{% endfor %}
+</section>
+{% endif %}
+
+{% if report.dismissed %}
+<section class="card" id="dismissed">
+<h2>Seen by the model, but not reported</h2>
+<p class="soft">Listed so that the model's silence can be questioned.</p>
+<ul class="seen">
+{% for item in report.dismissed %}
+<li><span class="place">{{ "%s:%d"|format(item.path, item.line) if item.line else "The cited line does not exist" }}</span><b>{{ item.operation|line }}</b><span>{{ item.reason|line }}</span></li>
+{% endfor %}
+</ul>
+</section>
+{% endif %}
+
+<section class="card" id="coverage">
+<h2>Coverage and limits</h2>
+{{ ui.bar(covered, "wide") }}
+<dl class="rows">{% for label, value in wording.coverage_rows(report.coverage) %}<div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}</dl>
+{% if scan.errors %}<h3>Problems during the scan</h3>{{ ui.bullets(scan.errors) }}{% endif %}
+{{ skipped("Not analysed, although it may matter", gaps) }}
+{{ skipped("Left out on purpose", left_out) }}
+<h3>What this scan cannot tell you</h3>
+<ul>
+<li>Every finding is a claim by an AI model. A matching quote proves that the code exists, not that the bug does.</li>
+<li>Only this version was examined. Dependencies and the applications that use the package were not.</li>
+<li>Problems spread over several files, or that depend on settings, can be missed.</li>
+<li>Published advisories were not checked, so a finding may already be known.</li>
+<li>No code was run and nothing was reproduced.</li>
+</ul>
+</section>
+
+<section class="card" id="scan">
+<h2>Package and scan</h2>
+{% set artifact = report.artifact %}
+<dl class="rows">
+<div><dt>Requested</dt><dd>{{ ref }}</dd></div>
+<div><dt>Resolved</dt><dd>{{ artifact.metadata.resolved_name }} {{ artifact.metadata.resolved_version }}</dd></div>
+{% if artifact.metadata.withdrawn_reason %}<div><dt>Deprecated or yanked</dt><dd>{{ artifact.metadata.withdrawn_reason }}</dd></div>{% endif %}
+<div><dt>Archive</dt><dd>{{ artifact.filename }} ({{ "{:,}".format(artifact.size_bytes) }} bytes)</dd></div>
+<div><dt>SHA-256</dt><dd>{{ artifact.sha256 }}</dd></div>
+<div><dt>Registry hash</dt><dd>{{ "matches (%s)"|format(artifact.registry_digest_algorithm) if artifact.registry_digest_algorithm else "not published" }}</dd></div>
+<div><dt>Discovery model</dt><dd>{{ scan.discovery_models|join(", ") or "none answered" }}</dd></div>
+<div><dt>Review model</dt><dd>{{ scan.review_models|join(", ") or "none" }}</dd></div>
+<div><dt>Tool version</dt><dd>{{ scan.tool_version }}</dd></div>
+</dl>
+</section>
+</main>
+</div>
+</body>
+{% endblock %}

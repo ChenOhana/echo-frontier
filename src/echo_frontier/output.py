@@ -113,7 +113,7 @@ def _print_finding(number: int, finding: Finding) -> None:
     if review:
         _subheading(f"Reviewer ({review.reviewer_model}) {VERDICTS[review.verdict]}")
         _text(review.rationale, 5)
-        _bullets("The reviewer's answers", answers(review))
+        _bullets("The reviewer's answers", tuple(f"{q}: {a}" for q, a in answers(review)))
         _bullets("Still to check", review.missing_evidence)
     else:
         _section("Reviewer", "Not reviewed.")

@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% import "parts.html" as ui %}
+{% block title %}Draft security advisory{% endblock %}
+{% block body %}
+<body class="customer">
+<div class="repeat"><p class="draft">{{ drafts[0][0].banner }}</p></div>
+<main>
+{% for draft, ids in drafts %}
+<article class="advisory">
+{{ ui.advisory(draft, ids) }}
+</article>
+{% endfor %}
+</main>
+</body>
+{% endblock %}

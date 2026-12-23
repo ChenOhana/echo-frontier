@@ -5,26 +5,35 @@ from pathlib import Path
 from typing import NamedTuple
 
 from ..models.report import ScanReport
-from .markdown import render
+from .pages import customer_advisory, researcher_report
 
 DEFAULT_FOLDER = Path("reports/scans")  # git-ignored in this repository
 
 
 class SavedReport(NamedTuple):
-    markdown: Path
+    researcher: Path
+    customer: Path | None  # none if no finding is strong enough
     json: Path
 
 
 def save(report: ScanReport, folder: Path) -> SavedReport:
-    """Write both files into a new folder that only the current user can open."""
+    """Write the files into a new folder that only the current user can open."""
     ref = report.artifact.ref
     name = re.sub(r"[^\w.-]+", "-", f"{ref.ecosystem}-{ref.name}-{ref.version}", flags=re.ASCII)
     target = folder / f"{name}-{report.metadata.scan_id}"
     folder.mkdir(parents=True, exist_ok=True)
     target.mkdir(mode=0o700)  # fails if it exists, so no earlier report is overwritten
-    saved = SavedReport(target / "report.md", target / "report.json")
-    _write(saved.markdown, render(report))
+    # Watchlist drafts stay in the researcher report, so that a weak claim is not sent by accident.
+    drafts = [finding.advisory for finding in report.actionable if finding.advisory]
+    saved = SavedReport(
+        researcher=target / "researcher-report.html",
+        customer=target / "customer-advisory.html" if drafts else None,
+        json=target / "report.json",
+    )
     _write(saved.json, _to_json(report))
+    _write(saved.researcher, researcher_report(report))
+    if saved.customer:
+        _write(saved.customer, customer_advisory(drafts))
     return saved
 
 

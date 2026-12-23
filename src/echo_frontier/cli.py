@@ -130,12 +130,16 @@ def inspect(
 def _finish(report: ScanReport, folder: Path) -> None:
     """Print and save the report. Exits non-zero if nothing was analysed, so it cannot pass as clean."""
     print_scan(report)
-    typer.echo("\nCONFIDENTIAL: do not publish or forward. The report includes draft customer advisories.")
+    typer.echo("\nCONFIDENTIAL: do not publish or forward.")
     try:
         saved = save(report, folder)
     except OSError as error:
         _fail(f"the report could not be saved: {error.strerror or error}", EXIT_FAILURE)
-    typer.echo(f"Report: {saved.markdown}\nJSON:   {saved.json}")
+    customer = saved.customer or "not created, because no finding is strong enough"
+    typer.echo("Open the reports in a browser:")
+    typer.echo(f"  Researcher report  {saved.researcher}")
+    typer.echo(f"  Customer advisory  {customer}")
+    typer.echo(f"  JSON data          {saved.json}")
     if report.coverage.status is CoverageStatus.INCONCLUSIVE:
         _fail("no code was analysed, so this scan says nothing about the package", EXIT_FAILURE)
 

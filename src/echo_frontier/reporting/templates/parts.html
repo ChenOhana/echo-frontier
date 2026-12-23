@@ -1,0 +1,32 @@
+{% macro severity(level) %}
+<span class="severity {{ level }}"><svg viewBox="0 0 22 10" aria-hidden="true">{% for step in range(4) %}<rect x="{{ step * 6 }}" y="{{ 6 - step * 2 }}" width="4" height="{{ 4 + step * 2 }}"{% if step >= levels[level] %} class="off"{% endif %}/>{% endfor %}</svg>{{ level }}</span>
+{% endmacro %}
+
+{% macro bar(value, kind="") %}
+<svg class="bar {{ kind }}" viewBox="0 0 100 1" preserveAspectRatio="none" aria-hidden="true"><rect width="{{ value|num }}" height="1"/></svg>
+{% endmacro %}
+
+{% macro bullets(items) %}
+<ul>{% for item in items %}<li>{{ item|line }}</li>{% endfor %}</ul>
+{% endmacro %}
+
+{% macro advisory(draft, ids) %}
+<div class="lead">
+<p class="kicker">Security advisory</p>
+<h2>{{ draft.title }}</h2>
+<p class="summary">{{ draft.summary }}</p>
+</div>
+<dl class="facts">
+<div><dt>Provisional severity</dt><dd>{{ severity(draft.provisional_severity) }}</dd></div>
+<div><dt>Package</dt><dd>{{ draft.package }}</dd></div>
+<div><dt>Version examined</dt><dd>{{ draft.affected_version }}</dd></div>
+<div><dt>Draft ID</dt><dd>{{ ids|join(", ") }}</dd></div>
+</dl>
+<section class="affected"><h3>Are you affected?</h3><p>{{ draft.when_affected }}</p></section>
+<section><h3>Possible impact</h3><p>{{ draft.potential_impact }}</p></section>
+<section class="actions"><h3>What you can do now</h3>{{ bullets(draft.proposed_mitigations) }}<p class="soft">These steps lower the risk. They are not a fix.</p></section>
+<div class="pair">
+<section><h3>Fix</h3><p>{{ draft.remediation_status }}</p></section>
+<section><h3>What we know</h3><p>{{ draft.verification_status }}</p></section>
+</div>
+{% endmacro %}
