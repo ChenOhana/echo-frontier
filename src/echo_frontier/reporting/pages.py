@@ -14,9 +14,9 @@ from markupsafe import Markup
 from .. import wording
 from ..models.advisory import CustomerAdvisory
 from ..models.assessment import Severity
-from ..models.finding import FindingStatus
+from ..models.finding import Finding, FindingStatus
 from ..models.report import ScanMode, ScanReport
-from ..models.source import CoverageStatus, SkippedFile
+from ..models.source import CoverageStatus, ScanCoverage, SkippedFile
 from .text import clean, code, line, rich
 
 _TEMPLATES = Path(__file__).parent / "templates"
@@ -32,10 +32,7 @@ _jinja = Environment(
     lstrip_blocks=True,
 )
 _jinja.filters |= {"rich": rich, "line": line, "code": code, "spaced": wording.spaced, "num": "{:g}".format}
-_jinja.globals |= {
-    "wording": wording,
-    "levels": {level: len(_SEVERITIES) - 1 - i for i, level in enumerate(_SEVERITIES)},
-}
+_jinja.globals["wording"] = wording
 
 
 def researcher_report(report: ScanReport) -> str:
@@ -50,14 +47,14 @@ def researcher_report(report: ScanReport) -> str:
         report=report,
         registry=_REGISTRIES[report.artifact.ref.ecosystem],
         ranked=ranked,
-        headline=_headline(report),
-        journey=_journey(report),
+        story=_story(report),
+        waiting=_waiting,
+        private=private,
         private_count=sum(finding.status is private for finding in ranked),
         synthetic=report.metadata.mode is ScanMode.OFFLINE_SYNTHETIC,
         inconclusive=coverage.status is CoverageStatus.INCONCLUSIVE,
         partial=coverage.status is CoverageStatus.PARTIAL,
-        # Rounded down, so that an incomplete scan never shows as 100%.
-        covered=100 * coverage.lines_analyzed // coverage.lines_total if coverage.lines_total else 0,
+        covered=_covered(coverage),
         gaps=skipped[True],
         left_out=skipped[False],
     )
@@ -82,45 +79,62 @@ def _distinct(drafts: Sequence[CustomerAdvisory]) -> list[tuple[CustomerAdvisory
     ]
 
 
-def _headline(report: ScanReport) -> str:
-    if report.coverage.status is CoverageStatus.INCONCLUSIVE:
-        return "could not be analysed"
-    count = len(report.actionable)
-    if count:
-        return f"{_count(count, 'finding')} to look at"
-    return "nothing to look at first" if report.findings else "no findings reported"
-
-
-def _journey(report: ScanReport) -> list[dict[str, object]]:
-    """How many claims each stage received and removed, so that removals are as visible as findings."""
+def _story(report: ScanReport) -> str:
+    """What became of every claim, in words, so that removals are as visible as findings."""
+    if not report.findings:
+        return "No candidates were reported. That does not mean the package is safe."
     removed = Counter(finding.status for finding in report.removed)
-    invented = removed[FindingStatus.REJECTED_INVALID_EVIDENCE]
-    repeated = removed[FindingStatus.MERGED_DUPLICATE]
-    rejected = removed[FindingStatus.REJECTED_BY_REVIEW]
-    left = len(report.findings)
-    reviewed = bool(report.metadata.review_models)
-    return [
-        _stage("discover", "Discover", "AI model", kind="ai"),
-        _stage("validate", "Validate", "quotes", _count(left, "claim"), {
-            "invalid evidence": invented, "duplicate": repeated,
-        }),
-        _stage(
-            "review", "Review", "other AI" if reviewed else "not run", f"{left - invented - repeated} valid",
-            {"rejected": rejected}, kind="ai" if reviewed else "off",
-        ),
-        _stage("score", "Score", "fixed rules", f"{left - invented - repeated - rejected} left"),
-    ]  # fmt: skip
+    parts = [
+        f"{removed[status]} {reason}"
+        for status, reason in (
+            (FindingStatus.REJECTED_INVALID_EVIDENCE, "had invalid evidence"),
+            (FindingStatus.MERGED_DUPLICATE, "repeated another"),
+            (FindingStatus.REJECTED_BY_REVIEW, "did not survive the review"),
+        )
+        if removed[status]
+    ]
+    total, left = len(report.findings), len(report.findings) - len(report.removed)
+    text = f"An AI model made {total} claim{'' if total == 1 else 's'} about this package"
+    text += f": {_series(parts)}. " if parts else ". "
+    if not left:
+        return f"{text}None is left to look at. That does not mean the package is safe."
+    first, watch = len(report.actionable), len(report.watchlist)
+    queues = [f"{first} {'is' if first == 1 else 'are'} worth looking at first"] if first else []
+    if watch:
+        queues.append(f"{watch} {'needs' if watch == 1 else 'need'} more evidence")
+    lead = f"Of the {left} left, " if parts else ""
+    return f"{text}{lead}{_series(queues)}. None is confirmed."
 
 
-def _stage(
-    icon: str, name: str, note: str, arriving: str = "", removed: dict[str, int] | None = None, kind: str = ""
-) -> dict[str, object]:
-    labels = [f"{count} {label}" for label, count in (removed or {}).items() if count]
-    return dict(icon=icon, name=name, note=note, arriving=arriving, removed=labels, kind=kind)
+def _series(parts: list[str]) -> str:
+    return " and ".join([", ".join(parts[:-1]), parts[-1]] if len(parts) > 1 else parts)
 
 
-def _count(number: int, noun: str) -> str:
-    return f"{number} {noun}{'' if number == 1 else 's'}"
+def _covered(coverage: ScanCoverage) -> str:
+    """Files we could not read are in no line count, so a bare percentage would mislead."""
+    done, total = coverage.lines_analyzed, coverage.lines_total
+    if total and done == total:
+        text = f"All {total:,} readable lines were analysed."
+    else:
+        # Rounded down, so that an incomplete scan never shows as 100%.
+        share = 100 * done // total if total else 0
+        text = f"{share}% of the {total:,} readable lines were analysed."
+    if unread := coverage.files_unread:
+        text += f" {unread:,} more file{'' if unread == 1 else 's'} could not be read."
+    return text
+
+
+def _waiting(finding: Finding) -> list[str]:
+    """Why a finding is on the watchlist. The reviewer's reasoning is long and has its own place."""
+    review = finding.review
+    reasons = []
+    for change in finding.history:
+        if review and change.reason.endswith(review.rationale):
+            reasons.append(f"The reviewer {wording.VERDICTS[review.verdict]}.")
+            reasons.append(change.reason.removesuffix(review.rationale).strip())
+        else:
+            reasons.append(change.reason)
+    return [reason for reason in reasons if reason]
 
 
 @cache

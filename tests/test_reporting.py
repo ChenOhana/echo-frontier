@@ -121,7 +121,7 @@ def test_pages_have_no_scripts_and_load_nothing():
             assert name != "href" or value.startswith("#")
         style = re.search("<style>(.*?)</style>", html, re.DOTALL)[1]
         addresses = re.findall(r"url\((.{0,28})", style)
-        assert addresses == ["data:font/woff2;base64,d09GM"] * 3  # the fonts are inside the page
+        assert addresses == ["data:font/woff2;base64,d09GM"] * 2  # the fonts are inside the page
         assert "@import" not in style
         digest = base64.b64encode(hashlib.sha256(style.encode()).digest()).decode()
         (policy,) = [v for _, name, v in page.attributes if name == "content" and "default-src" in v]
@@ -148,19 +148,21 @@ def test_simple_formatting_from_the_reviewer_survives():
 def test_lists_and_titles_show_code_as_code():
     page = Page(researcher_report(make_report(*report_with("`only` this").findings)))
     assert page.tags["code"] > 10
-    assert page.words.count("`only` this") == 2  # the quoted source and the model's name
+    assert page.words.count("`only` this") == 1  # the quoted source
 
 
 def test_the_researcher_report_answers_what_a_reader_needs():
     words = Page(researcher_report(scan_demo(Limits()))).words
     order = [
-        "CONFIDENTIAL", "SYNTHETIC DEMO", "1 finding to look at", "None is confirmed",
-        "100% of the code analysed, coverage complete", "Discover", "5 claims Validate",
-        "1 invalid evidence", "1 duplicate", "3 valid Review", "1 rejected", "2 left Score",
-        "Look at first 1", "Watchlist 1", "Ranked findings", "Why priority 81.5", "2 of 2 quotes match", "lib/backup.js:7", "matches the file",
-        "The reviewer tried to disprove it", "The reviewer's full reasoning", "Why it may be wrong",
-        "suggests LOW instead", "below 40", "held back until there is more evidence", BANNER,
-        "Removed claims", "Rejected by the reviewer", "quote not found", "same as",
+        "CONFIDENTIAL", "SYNTHETIC DEMO", "Summary",
+        "5 claims about this package: 1 had invalid evidence, 1 repeated another and 1 did not",
+        "Of the 2 left, 1 is worth looking at first and 1 needs more evidence. None is confirmed.",
+        "All 47 readable lines were analysed.", "Look at first", "81.5", "Watchlist", "40.8",
+        "not a probability", "Look at first", "Unverified", "2 of 2 quotes match", "lib/backup.js:7",
+        "The reviewer tried to disprove it", "Why it may be wrong", "Still to check",
+        "Why priority 81.5", "The reviewer's full reasoning", "Why it waits", "below 40",
+        "suggests low instead", "held back until there is more evidence", BANNER,
+        "Removed claims", "Rejected by the reviewer", "quote not found", "Same as",
         "Seen, but not reported", "Coverage and limits", "cannot tell you", "SHA-256",
     ]  # fmt: skip
     position = 0
@@ -207,16 +209,13 @@ def test_customers_see_the_same_advice_once_with_the_higher_severity():
 def test_an_empty_result_is_not_called_safe():
     words = Page(researcher_report(make_report())).words
     assert "No candidates were reported. That does not mean the package is safe." in words
-    assert "no findings reported" in words
-    assert "Ranked findings" not in words
+    assert "Look at first" not in words
 
 
 def test_an_inconclusive_scan_shows_no_reassuring_numbers():
     report = make_report()
     coverage = report.coverage.model_copy(update={"code_files_analyzed": 0})
     words = Page(researcher_report(report.model_copy(update={"coverage": coverage}))).words
-    assert "could not be analysed" in words
-    assert "no findings reported" not in words
     assert "Inconclusive. No code was analysed" in words
     assert "Look at first" not in words
     assert "No candidates were reported" not in words
@@ -226,7 +225,7 @@ def test_a_likely_unknown_vulnerability_is_flagged_first():
     (finding,) = report_with("plain", synthetic=False).findings
     flagged = finding.model_copy(update={"status": PRIVATE})
     assert "Private review required" not in researcher_report(make_report(finding))
-    summary = Page(researcher_report(make_report(flagged))).words.split("Ranked findings")[0]
+    summary = Page(researcher_report(make_report(flagged))).words.split("Look at first")[0]
     assert "Private review required for 1." in summary
     assert "Do not open a public issue" in summary
 
@@ -235,11 +234,34 @@ def test_missing_review_and_partial_coverage_are_stated():
     words = Page(researcher_report(report_with("plain"))).words
     assert "Coverage is partial." in words
     assert "No independent review." in words
-    assert "Review not run" in words
     demo = Page(researcher_report(scan_demo(Limits()))).words
     assert "Coverage is partial." not in demo
     assert "No independent review." not in demo
-    assert "Review other AI" in demo
+
+
+def test_files_that_could_not_be_read_are_named_beside_the_lines():
+    report = make_report()
+    update = {"skipped": (SkippedFile(path="a.min.js", reason="minified"),)}
+    coverage = report.coverage.model_copy(update=update)
+    words = Page(researcher_report(report.model_copy(update={"coverage": coverage}))).words
+    assert "1 more file could not be read. Coverage is partial." in words
+
+
+def test_a_long_review_is_not_repeated_as_the_reason_for_waiting():
+    (finding,) = report_with("plain").findings
+    review = finding.review.model_copy(update={"verdict": "downgrade", "rationale": "Long text."})
+    waiting = finding.model_copy(update={"review": review, "history": ()}).with_status(
+        FindingStatus.NEEDS_MORE_EVIDENCE, stage="review", reason="No control cited. Long text."
+    )
+    words = Page(researcher_report(make_report(*prioritize([waiting])))).words
+    assert "Why it waits The reviewer found it doubtful. No control cited. Evidence" in words
+    assert words.count("Long text.") == 1
+
+
+def test_nothing_left_is_not_called_safe():
+    report = scan_demo(Limits())
+    words = Page(researcher_report(report.model_copy(update={"findings": report.removed}))).words
+    assert "None is left to look at. That does not mean the package is safe." in words
 
 
 def test_every_skipped_file_is_listed():

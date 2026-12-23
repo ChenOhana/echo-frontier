@@ -6,7 +6,8 @@
 <div class="repeat"><p class="draft">{{ drafts[0][0].banner }}</p></div>
 <main>
 {% for draft, ids in drafts %}
-<article class="advisory">
+<article class="sheet">
+<p class="kind">Security advisory</p>
 {{ ui.advisory(draft, ids) }}
 </article>
 {% endfor %}
