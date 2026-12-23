@@ -116,11 +116,11 @@ footer{padding:0 max(4vw,16px) 56px;color:var(--soft);font-size:14px}
 {
 // To update after a phase: change these values. Everything else follows from BUILT.
 const BUILT = 9; // phases 0 to BUILT-1 are built; phase BUILT is next
-const TESTS = 527;
+const TESTS = 532;
 const HEADLINE = ["The whole pipeline", "runs on real packages"];
-const LEAD = "Echo Frontier downloads an npm or PyPI package, asks an AI model to flag possible vulnerabilities, checks the evidence and ranks what is left for a human. Next: the submission documents.";
+const LEAD = "Echo Frontier downloads an npm or PyPI package, asks an AI model to flag possible vulnerabilities, checks the evidence and ranks what is left for a human. Next: a last check of the submission documents.";
 const PYTHON = "3.14";
-const UPDATED = "Updated 24 December 2026. Phase 9 is waiting for approval.";
+const UPDATED = "Updated 24 December 2026. The submission documents are written. A test from an empty folder is next.";
 
 const phases = [
  ["Architecture","Agree on the design before writing code.",["Assignment requirements","Component boundaries and data flow","Checks against the live registries","Implementation plan"],"the architecture and plan documents"],
@@ -135,7 +135,7 @@ const phases = [
  ["Submission","Prove that someone else can run it.",["One-page product design","Agent setup file","AI tools note","Clean-machine test"],"following the setup file from an empty folder"]
 ];
 const cls = i => i < BUILT ? "built" : i === BUILT ? "next" : "later";
-const state = i => i < BUILT ? "Built" : i === BUILT ? "Next, awaiting approval" : "Planned";
+const state = i => i < BUILT ? "Built" : i === BUILT ? "In progress" : "Planned";
 const $ = id => document.getElementById(id);
 $("headline").innerHTML = `${HEADLINE[0]} <em>${HEADLINE[1]}</em>`;
 $("lead").textContent = LEAD; $("updated").textContent = UPDATED;

@@ -35,7 +35,7 @@ Ordinary code decides whether evidence is real and how a finding ranks.
 
 ## Status
 
-Phases 0 to 8 are built. Phase 9 is next.
+Phases 0 to 8 are built. Phase 9 is in progress: the documents are written, and a test from an empty folder is left.
 
 | Phase | What it adds | State |
 |---|---|---|
@@ -48,7 +48,7 @@ Phases 0 to 8 are built. Phase 9 is next.
 | 6 | Scoring and ranking | Built |
 | 7 | Customer advisories and reports | Built |
 | 8 | Full live scan, and what happens when parts of it fail | Built |
-| 9 | Submission documents | Next |
+| 9 | [Submission documents](submission) | In progress |
 
 | Command | Today |
 |---|---|
