@@ -260,8 +260,8 @@ The pages were redesigned to read like a report. No model calls were made.
 
 - Rendered in Chrome from the demo and five saved scans, 1,360 and 390 pixels wide, and printed.
 - The coverage line now says that some files could not be read. "100%" beside "partial" looked like a mistake.
-- A first version felt flat. Space and scale now separate the parts instead of lines, a dark title block opens
-  each document, and the code font (Geist Mono) is built in like the others.
+- A first version felt flat and a second one too large. The pages are now compact, in Google Sans, which is open
+  source. The slim header in soft sky colours and the mint highlight are the link to echo.ai.
 - There is no dark version any more: a report looks the same on screen and on paper.
 
 ## Check of phase 8 (2026-12-23)

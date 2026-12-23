@@ -120,7 +120,7 @@ def test_pages_have_no_scripts_and_load_nothing():
             assert name != "href" or value.startswith("#")
         style = re.search("<style>(.*?)</style>", html, re.DOTALL)[1]
         addresses = re.findall(r"url\((.{0,28})", style)
-        assert addresses == ["data:font/woff2;base64,d09GM"] * 3  # the fonts are inside the page
+        assert addresses == ["data:font/woff2;base64,d09GM"] * 2  # the fonts are inside the page
         assert "@import" not in style
         digest = base64.b64encode(hashlib.sha256(style.encode()).digest()).decode()
         (policy,) = [v for _, name, v in page.attributes if name == "content" and "default-src" in v]
