@@ -1,3 +1,4 @@
+import errno
 import json
 import os
 import re
@@ -14,6 +15,13 @@ class SavedReport(NamedTuple):
     researcher: Path
     customer: Path | None  # none if no finding is strong enough
     json: Path
+
+
+def check_folder(folder: Path) -> None:
+    """Fail before a scan is paid for, not after, if its report could not be saved."""
+    folder.mkdir(parents=True, exist_ok=True)
+    if not os.access(folder, os.W_OK | os.X_OK):
+        raise PermissionError(errno.EACCES, "Permission denied")
 
 
 def save(report: ScanReport, folder: Path) -> SavedReport:

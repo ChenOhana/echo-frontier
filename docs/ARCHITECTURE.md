@@ -165,6 +165,11 @@ and this prototype has none.
 29. **The terminal and the report share their wording** (`wording.py`), and both read one `ScanReport`. The
     result is printed before it is saved, so a full disk does not lose a paid scan.
 
+30. **Both models share one request loop** (`llm/batch.py`), so order, failures, stopping and progress follow one
+    rule. After Ctrl-C nothing is sent again: it also stops the Claude command, which looks like a failure.
+31. **A copy is recognised by its code.** Packages publish the same source several times (`lib/` and builds in
+    `dist/`). Two quotes are copies if one contains the other, because the model quotes a line more or less.
+
 ## Scoring
 
 ```text

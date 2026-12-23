@@ -1,9 +1,7 @@
 from collections.abc import Sequence
-from concurrent.futures import ThreadPoolExecutor
-from threading import Event
+from functools import partial
 
-from ..errors import ModelAccessError, ModelError
-from ..llm import Completion, LLMProvider
+from ..llm import LLMProvider, OnAnswer, ask_all
 from ..models.finding import (
     DiscoveryResult,
     DismissedOperation,
@@ -25,25 +23,15 @@ def discover(
     max_request_chars: int,
     concurrency: int = 1,
     synthetic: bool = False,
+    on_answer: OnAnswer | None = None,
 ) -> DiscoveryResult:
     """Ask about every chunk. A failed request costs coverage, never the whole scan."""
     batches = _group(source.chunks, max_request_chars)
-    stop = Event()
-
-    def ask(batch: list[SourceChunk]) -> Completion[DiscoveryAnswer] | str:
-        if stop.is_set():
-            return "not sent, because an earlier request showed that no request can work"
-        try:
-            prompt = build_prompt(artifact, source, batch)
-            return llm.complete(SYSTEM_PROMPT, prompt, DiscoveryAnswer)
-        except ModelAccessError as error:
-            stop.set()
-            return str(error)
-        except ModelError as error:
-            return str(error)
-
-    with ThreadPoolExecutor(max_workers=concurrency) as pool:
-        replies = list(pool.map(ask, batches))  # in request order, so results are repeatable
+    requests = [
+        partial(llm.complete, SYSTEM_PROMPT, build_prompt(artifact, source, batch), DiscoveryAnswer)
+        for batch in batches
+    ]
+    replies = ask_all(requests, concurrency, on_answer)
 
     candidates: list[VulnerabilityCandidate] = []
     dismissed: list[DismissedOperation] = []

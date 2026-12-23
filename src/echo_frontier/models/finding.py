@@ -19,6 +19,7 @@ class VulnerabilityFamily(StrEnum):
     UNSAFE_DESERIALIZATION = "unsafe_deserialization"
     PROTOTYPE_POLLUTION = "prototype_pollution"
     REGEX_DENIAL_OF_SERVICE = "regex_denial_of_service"
+    DENIAL_OF_SERVICE = "denial_of_service"  # by any other cause
     AUTHORIZATION_BYPASS = "authorization_bypass"
     CRYPTOGRAPHIC_VERIFICATION = "cryptographic_verification"
     INFORMATION_DISCLOSURE = "information_disclosure"

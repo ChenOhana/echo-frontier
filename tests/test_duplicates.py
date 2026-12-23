@@ -1,3 +1,4 @@
+import pytest
 from factories import cite, make_candidate, make_inventory
 
 from echo_frontier.validation import merge_duplicates, validate
@@ -31,9 +32,26 @@ def test_a_bundled_copy_is_the_same_problem():
     assert merge(claim("c1"), claim("c2", path="dist/a.js", shift=1))["c2"] == "c1"
 
 
-def test_two_names_for_data_becoming_code_can_merge():
-    merged = merge(claim("c1", family="code_injection"), claim("c2", family="unsafe_deserialization"))
+@pytest.mark.parametrize(
+    "names",
+    [
+        ("code_injection", "unsafe_deserialization"),
+        ("denial_of_service", "regex_denial_of_service"),
+    ],
+)
+def test_two_names_for_one_kind_of_problem_can_merge(names):
+    merged = merge(claim("c1", family=names[0]), claim("c2", family=names[1]))
     assert merged["c2"] == "c1"
+
+
+def test_a_copy_is_recognised_when_more_of_it_is_quoted():
+    first, _, *sinks = CODE.split("\n")
+    evidence = [
+        cite("source", "dist/a.js", 2, first),
+        cite("sink", "dist/a.js", 4, "\n".join(sinks[:2]), end=5),
+    ]
+    longer = make_candidate(candidate_id="c2", evidence=evidence)
+    assert merge(claim("c1"), longer)["c2"] == "c1"
 
 
 def test_different_problems_stay_apart():

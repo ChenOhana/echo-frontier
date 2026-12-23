@@ -35,7 +35,7 @@ Ordinary code decides whether evidence is real and how a finding ranks.
 
 ## Status
 
-Phases 0 to 7 are built. Phase 8 is next.
+Phases 0 to 8 are built. Phase 9 is next.
 
 | Phase | What it adds | State |
 |---|---|---|
@@ -47,14 +47,14 @@ Phases 0 to 7 are built. Phase 8 is next.
 | 5 | Evidence checks and independent review | Built |
 | 6 | Scoring and ranking | Built |
 | 7 | Customer advisories and reports | Built |
-| 8 | Full live scan | Next |
-| 9 | Submission documents | Planned |
+| 8 | Full live scan, and what happens when parts of it fail | Built |
+| 9 | Submission documents | Next |
 
 | Command | Today |
 |---|---|
 | `check-model` | Sends one tiny question to each configured model, to test your setup |
 | `inspect` | Downloads a real package, and shows what a scan would read, skip and miss |
-| `demo` | Runs the stages built so far on an invented package, offline and without a key |
+| `demo` | Runs every stage on an invented package, offline and without a key |
 | `scan` | Asks a real model about a real package, checks and ranks its claims, and saves a report |
 
 More detail: [architecture](docs/ARCHITECTURE.md), [implementation plan](docs/IMPLEMENTATION_PLAN.md),
@@ -149,6 +149,17 @@ To ask a real model, first connect one as shown below, then:
 ```bash
 uv run echo-frontier scan --ecosystem npm --package is-number --version 7.0.0
 ```
+
+A small package takes under a minute, and a large one such as Django takes two or three. The scan says how
+far it is. It sends at most about 20 requests to read the code, then one for each claim, up to 30.
+
+| If this happens | The scan |
+|---|---|
+| Some requests fail, or the usage limit runs out | Keeps what it has, and reports the rest as not analysed or not reviewed |
+| No request succeeds | Is marked inconclusive, and exits with code 1 |
+| A rate limit is reached | Waits as long as the server asks, at most a minute, and tries again |
+| You press Ctrl-C | Stops, sends nothing more and saves nothing |
+| The report folder cannot be used | Stops before anything is downloaded or paid for |
 
 The output also lists the dangerous operations that the model saw but did not report, with its reason, so
 an empty result can be questioned. It can describe unpublished vulnerabilities. Keep it private.

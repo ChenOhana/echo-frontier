@@ -94,7 +94,7 @@ def test_accepts_fenced_json():
 def test_temporary_failures_are_retried(failure):
     api = Api(failure, reply())
     assert api.ask().value.value == 1
-    assert api.waits == [1]
+    assert api.waits in ([1], [15])  # longer after a rate limit
 
 
 @pytest.mark.parametrize(
@@ -122,3 +122,18 @@ def test_setup_problems_are_not_retried(status, hint):
         api.ask()
     assert len(api.requests) == 1
     assert "test-key" not in str(caught.value)
+
+
+@pytest.mark.parametrize(("header", "wait"), [("7", 7), ("9999", 60), ("Wed, 21 Oct", 15), (None, 15)])
+def test_a_rate_limit_is_waited_out(header, wait):
+    limited = httpx.Response(429, headers={"retry-after": header} if header else {})
+    api = Api(limited, reply())
+    assert api.ask().value.value == 1
+    assert api.waits == [wait]
+
+
+def test_an_empty_account_is_not_retried():
+    api = Api(httpx.Response(429, json={"error": {"code": "insufficient_quota"}}))
+    with pytest.raises(ModelAccessError, match="credit"):
+        api.ask()
+    assert api.waits == []

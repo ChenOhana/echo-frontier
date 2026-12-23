@@ -9,6 +9,7 @@ from typer.testing import CliRunner
 from echo_frontier.cli import app
 from echo_frontier.errors import ModelAccessError
 from echo_frontier.llm import Completion
+from echo_frontier.reporting import check_folder
 
 runner = CliRunner()
 SCAN = ["scan", "--ecosystem", "npm", "--package", "is-number", "--version"]
@@ -112,7 +113,7 @@ def scanned(served, monkeypatch):
     def scan(reply):
         class Fake:
             def complete(self, system, user, schema):
-                if isinstance(reply, Exception):
+                if isinstance(reply, BaseException):
                     raise reply
                 return Completion(schema(candidates=reply, dismissed=[SEEN]), "real-model")
 
@@ -151,6 +152,27 @@ def test_the_result_is_printed_even_if_it_cannot_be_saved(tmp_path):
     assert result.exit_code == 1
     assert "LOOK AT FIRST" in result.output
     assert "could not be saved" in result.output
+
+
+def test_an_unusable_folder_is_found_before_the_model_is_paid(scanned, monkeypatch, tmp_path):
+    (tmp_path / "reports").write_text("")
+    result = scanned(AssertionError("the model must not be called"))
+    assert result.exit_code == 2
+    assert "cannot write to reports/scans" in result.output
+
+
+def test_a_read_only_folder_is_refused(tmp_path):
+    check_folder(tmp_path / "new")
+    (tmp_path / "locked").mkdir(mode=0o500)
+    with pytest.raises(PermissionError):
+        check_folder(tmp_path / "locked")
+
+
+def test_an_interrupted_scan_says_that_nothing_was_saved(scanned, tmp_path):
+    result = scanned(KeyboardInterrupt())
+    assert result.exit_code == 130
+    assert "nothing was saved" in result.output
+    assert list((tmp_path / "reports/scans").iterdir()) == []
 
 
 def test_scan_fails_when_the_model_never_answered(scanned, tmp_path):

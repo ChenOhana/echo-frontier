@@ -7,6 +7,7 @@ prompt injection can then only change the answer, which is validated like any ot
 
 import json
 import os
+import signal
 import subprocess
 import tempfile
 from collections.abc import Callable
@@ -100,6 +101,8 @@ class ClaudeCliProvider:
         events = _events(done.stdout)
         setup = next((e for e in events if e.get("subtype") == "init"), None)
         result = next((e for e in events if e.get("type") == "result"), None)
+        if not (result and result.get("structured_output")) and _was_interrupted(done, events):
+            raise ModelAccessError("Stopped by the user.")
         if result is None:
             raise ModelUnavailableError("The Claude Code CLI stopped without giving a result.")
         if result.get("is_error"):
@@ -112,6 +115,16 @@ class ClaudeCliProvider:
         used = result.get("modelUsage")
         model = next(iter(used), self._model) if isinstance(used, dict) else self._model
         return Completion(parse_answer(json.dumps(answer), schema), model)
+
+
+def _was_interrupted(
+    done: "subprocess.CompletedProcess[str]", events: list[dict[str, Any]]
+) -> bool:
+    """Ctrl-C reaches the CLI as well. Without this check, we would send the request again."""
+    return done.returncode in (-signal.SIGINT, 130) or any(
+        event.get("type") == "user" and "[Request interrupted by user]" in json.dumps(event)
+        for event in events
+    )
 
 
 def _events(output: str) -> list[dict[str, Any]]:

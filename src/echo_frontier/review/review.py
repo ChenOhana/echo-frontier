@@ -1,10 +1,8 @@
 from collections.abc import Sequence
-from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from threading import Event
+from functools import partial
 
-from ..errors import ModelAccessError, ModelError
-from ..llm import Completion, LLMProvider
+from ..llm import LLMProvider, OnAnswer, ask_all
 from ..models.assessment import Severity
 from ..models.finding import (
     Finding,
@@ -35,26 +33,17 @@ def review(
     *,
     max_reviews: int,
     concurrency: int = 1,
+    on_answer: OnAnswer | None = None,
 ) -> ReviewResult:
     """Review what survived validation, most severe first. A failed review changes nothing."""
     waiting = [f for f in findings if not f.status.is_removed]
     waiting.sort(key=lambda f: _SEVERITIES.index(f.candidate.severity))
     chosen, left_out = waiting[:max_reviews], len(waiting) - max_reviews
-    stop = Event()
-
-    def ask(finding: Finding) -> Completion[ReviewAnswers] | str:
-        if stop.is_set():
-            return "not sent, because an earlier request showed that no request can work"
-        try:
-            return llm.complete(SYSTEM_PROMPT, build_prompt(finding, inventory), ReviewAnswers)
-        except ModelAccessError as error:
-            stop.set()
-            return str(error)
-        except ModelError as error:
-            return str(error)
-
-    with ThreadPoolExecutor(max_workers=concurrency) as pool:
-        replies = list(pool.map(ask, chosen))
+    requests = [
+        partial(llm.complete, SYSTEM_PROMPT, build_prompt(finding, inventory), ReviewAnswers)
+        for finding in chosen
+    ]
+    replies = ask_all(requests, concurrency, on_answer)
 
     reviewed: dict[str, Finding] = {}
     models: list[str] = []

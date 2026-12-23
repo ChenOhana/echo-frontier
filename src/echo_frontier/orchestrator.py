@@ -1,7 +1,7 @@
 """Connects the components. Holds no analysis, scoring or validation logic."""
 
 import tempfile
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
@@ -15,7 +15,7 @@ from .discovery import discover
 from .extraction import build_inventory, extract
 from .fetch import adapter_for
 from .fetch.http import RegistryClient
-from .llm import LLMProvider
+from .llm import LLMProvider, OnAnswer
 from .models.finding import Finding
 from .models.package import DownloadedArtifact, PackageRef
 from .models.report import ScanMetadata, ScanMode, ScanReport
@@ -24,6 +24,9 @@ from .prioritization import prioritize
 from .review import ReviewResult, review
 from .source_analysis import measure_coverage, prepare
 from .validation import merge_duplicates, validate
+
+
+Tell = Callable[[str], None]
 
 
 @contextmanager
@@ -57,10 +60,13 @@ def scan_package(
     reviewer: LLMProvider | None = None,
     concurrency: int = 1,
     client: RegistryClient | None = None,
+    tell: Tell = lambda _: None,
 ) -> ScanReport:
+    """Scan a published version. `tell` receives a short line whenever there is progress."""
     started = datetime.now(UTC)
+    tell("Downloading the package")
     loaded = load_source(ref, limits, client)
-    return _analyse(started, *loaded, llm, reviewer, limits, concurrency)
+    return _analyse(started, *loaded, llm, reviewer, limits, concurrency, tell=tell)
 
 
 def scan_demo(limits: Limits) -> ScanReport:
@@ -85,6 +91,7 @@ def _analyse(
     limits: Limits,
     concurrency: int = 1,
     synthetic: bool = False,
+    tell: Tell = lambda _: None,
 ) -> ScanReport:
     discovery = discover(
         artifact,
@@ -93,13 +100,19 @@ def _analyse(
         max_request_chars=limits.max_request_chars,
         concurrency=concurrency,
         synthetic=synthetic,
+        on_answer=_count(tell, "Reading the code"),
     )
     # Validation is free and comes first, so no review is spent on invented evidence.
     findings = merge_duplicates(validate(discovery.candidates, inventory))
     reviewed = ReviewResult(tuple(findings))
     if reviewer:
         reviewed = review(
-            findings, inventory, reviewer, max_reviews=limits.max_reviews, concurrency=concurrency
+            findings,
+            inventory,
+            reviewer,
+            max_reviews=limits.max_reviews,
+            concurrency=concurrency,
+            on_answer=_count(tell, "Challenging the claims"),
         )
     return ScanReport(
         metadata=ScanMetadata(
@@ -117,6 +130,10 @@ def _analyse(
         findings=tuple(_with_advisory(finding) for finding in prioritize(reviewed.findings)),
         dismissed=discovery.dismissed,
     )
+
+
+def _count(tell: Tell, stage: str) -> OnAnswer:
+    return lambda done, total: tell(f"{stage}: {done} of {total} requests done")
 
 
 def _with_advisory(finding: Finding) -> Finding:

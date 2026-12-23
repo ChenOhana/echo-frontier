@@ -12,8 +12,11 @@ from ..models.finding import (
 from .evidence import normalise
 
 _SEVERITIES = list(Severity)  # most severe first
-# Two names for the same problem: data that turns into code.
-_SAME_FAMILY = {VulnerabilityFamily.UNSAFE_DESERIALIZATION: VulnerabilityFamily.CODE_INJECTION}
+# Two names for the same problem: data that turns into code, and input that is too costly.
+_SAME_FAMILY = {
+    VulnerabilityFamily.UNSAFE_DESERIALIZATION: VulnerabilityFamily.CODE_INJECTION,
+    VulnerabilityFamily.REGEX_DENIAL_OF_SERVICE: VulnerabilityFamily.DENIAL_OF_SERVICE,
+}
 _MIN_COPY_QUOTE = 20  # shorter lines, such as "return value;", repeat by chance
 
 
@@ -85,7 +88,9 @@ def _overlaps(x: _Place, y: _Place) -> bool:
 
 
 def _is_copy(x: _Place, y: _Place) -> bool:
-    return x.path != y.path and x.code == y.code and len(x.code) >= _MIN_COPY_QUOTE
+    """The same code in another file. The model may quote a line more or less of each copy."""
+    shorter, longer = sorted((x.code, y.code), key=len)
+    return x.path != y.path and len(shorter) >= _MIN_COPY_QUOTE and shorter in longer
 
 
 def _places(finding: Finding, role: EvidenceRole) -> list[_Place]:

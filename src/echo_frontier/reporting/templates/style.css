@@ -90,7 +90,7 @@ radial-gradient(52% 6% at 74% 47%,light-dark(#ffffff9e,#ffffff0f),transparent),r
 
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 th{text-align:left;font-size:14px;font-weight:500;color:var(--soft);padding:0 18px 10px 0}
-td{border-top:1px solid var(--line);padding:15px 18px 15px 0}td:last-child,th:last-child{padding-right:0}td a{font-weight:500}
+td{border-top:1px solid var(--line);padding:15px 18px 15px 0}td:last-child,th:last-child{padding-right:0}td a{font-weight:500}td:first-child{white-space:nowrap;min-width:max-content}
 td .meter{display:grid;grid-template-columns:4ch 90px;gap:10px;align-items:center}
 .num{font:300 23px/1 var(--serif);color:var(--soft)}
 
