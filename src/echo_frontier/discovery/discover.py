@@ -34,7 +34,7 @@ def discover(
         if stop.is_set():
             return "not sent, because an earlier request showed that no request can work"
         try:
-            prompt = build_prompt(artifact, source.entry_points, batch)
+            prompt = build_prompt(artifact, source, batch)
             return llm.complete(SYSTEM_PROMPT, prompt, DiscoveryAnswer)
         except ModelAccessError as error:
             stop.set()
