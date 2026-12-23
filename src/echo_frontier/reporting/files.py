@@ -1,0 +1,40 @@
+import json
+import os
+import re
+from pathlib import Path
+from typing import NamedTuple
+
+from ..models.report import ScanReport
+from .markdown import render
+
+DEFAULT_FOLDER = Path("reports/scans")  # git-ignored in this repository
+
+
+class SavedReport(NamedTuple):
+    markdown: Path
+    json: Path
+
+
+def save(report: ScanReport, folder: Path) -> SavedReport:
+    """Write both files into a new folder that only the current user can open."""
+    ref = report.artifact.ref
+    name = re.sub(r"[^\w.-]+", "-", f"{ref.ecosystem}-{ref.name}-{ref.version}", flags=re.ASCII)
+    target = folder / f"{name}-{report.metadata.scan_id}"
+    folder.mkdir(parents=True, exist_ok=True)
+    target.mkdir(mode=0o700)  # fails if it exists, so no earlier report is overwritten
+    saved = SavedReport(target / "report.md", target / "report.json")
+    _write(saved.markdown, render(report))
+    _write(saved.json, _to_json(report))
+    return saved
+
+
+def _to_json(report: ScanReport) -> str:
+    text = json.dumps(report.model_dump(mode="json"), indent=2, ensure_ascii=False) + "\n"
+    # Invisible and control characters stay readable as escapes, and cannot act on a terminal.
+    return "".join(c if c.isprintable() or c == "\n" else json.dumps(c)[1:-1] for c in text)
+
+
+def _write(path: Path, text: str) -> None:
+    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with open(descriptor, "w", encoding="utf-8", newline="\n") as file:
+        file.write(text)

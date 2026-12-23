@@ -1,3 +1,4 @@
+from pathlib import Path
 from typing import Annotated, NoReturn
 
 import typer
@@ -12,6 +13,7 @@ from .models.report import ScanReport
 from .models.source import CoverageStatus
 from .orchestrator import load_source, scan_demo, scan_package
 from .output import heading, print_coverage, print_scan, row
+from .reporting import DEFAULT_FOLDER, save
 from .source_analysis import measure_coverage
 
 EXIT_FAILURE = 1
@@ -33,6 +35,9 @@ VersionOption = Annotated[
 ]
 MaxFilesOption = Annotated[int, typer.Option(min=1, help="Most source files to analyse.")]
 MaxChunksOption = Annotated[int, typer.Option(min=1, help="Most chunks to analyse.")]
+OutputOption = Annotated[
+    Path, typer.Option("--output-dir", "-o", help="Folder for the reports. Keep it private.")
+]
 
 
 def _fail(message: str, code: int) -> NoReturn:
@@ -69,6 +74,7 @@ def scan(
     version: VersionOption,
     max_files: MaxFilesOption = Limits().max_files,
     max_chunks: MaxChunksOption = Limits().max_chunks,
+    output_dir: OutputOption = DEFAULT_FOLDER,
 ) -> None:
     """Scan one package version with a live model. Needs an API key or a Claude login."""
     ref = _package_ref(ecosystem, package, version)
@@ -81,7 +87,7 @@ def scan(
         report = scan_package(ref, limits, llm, reviewer, settings.llm_concurrency)
     except EchoFrontierError as error:
         _fail(str(error), EXIT_FAILURE)
-    _finish(report)
+    _finish(report, output_dir)
 
 
 @app.command()
@@ -121,19 +127,24 @@ def inspect(
     typer.echo("\nNo package code was run, no model was called, and nothing was kept on disk.")
 
 
-def _finish(report: ScanReport) -> None:
-    """Print the report. Exits non-zero if nothing was analysed, so it cannot pass as clean."""
+def _finish(report: ScanReport, folder: Path) -> None:
+    """Print and save the report. Exits non-zero if nothing was analysed, so it cannot pass as clean."""
     print_scan(report)
-    typer.echo("\nCONFIDENTIAL: do not publish or forward. Nothing was saved.")
+    typer.echo("\nCONFIDENTIAL: do not publish or forward. The report includes draft customer advisories.")
+    try:
+        saved = save(report, folder)
+    except OSError as error:
+        _fail(f"the report could not be saved: {error.strerror or error}", EXIT_FAILURE)
+    typer.echo(f"Report: {saved.markdown}\nJSON:   {saved.json}")
     if report.coverage.status is CoverageStatus.INCONCLUSIVE:
         _fail("no code was analysed, so this scan says nothing about the package", EXIT_FAILURE)
 
 
 @app.command()
-def demo() -> None:
+def demo(output_dir: OutputOption = DEFAULT_FOLDER) -> None:
     """Run the pipeline offline on a synthetic package. Needs no API key."""
     typer.echo("SYNTHETIC DEMO: invented package, scripted model answers, no network.\n")
-    _finish(scan_demo(Limits()))
+    _finish(scan_demo(Limits()), output_dir)
 
 
 class _Probe(BaseModel):

@@ -1,3 +1,4 @@
+import json
 from tarfile import SYMTYPE
 
 import pytest
@@ -132,9 +133,29 @@ def test_scan_without_candidates_does_not_claim_safety(scanned):
     assert "Why not: the caller passes a command" in result.output
 
 
-def test_scan_fails_when_the_model_never_answered(scanned):
+def test_scan_saves_a_live_report(scanned, tmp_path):
+    result = scanned([])
+    (folder,) = (tmp_path / "reports/scans").iterdir()
+    report = json.loads((folder / "report.json").read_text())
+    assert report["metadata"]["mode"] == "live"
+    assert report["metadata"]["discovery_models"] == ["real-model"]
+    assert folder.name in result.output
+    assert "SYNTHETIC" not in (folder / "report.md").read_text()
+
+
+def test_the_result_is_printed_even_if_it_cannot_be_saved(tmp_path):
+    (tmp_path / "file").write_text("")
+    result = runner.invoke(app, ["demo", "--output-dir", "file/reports"])
+    assert result.exit_code == 1
+    assert "LOOK AT FIRST" in result.output
+    assert "could not be saved" in result.output
+
+
+def test_scan_fails_when_the_model_never_answered(scanned, tmp_path):
     result = scanned(ModelAccessError("limit used up"))
     assert result.exit_code == 1
+    (report,) = tmp_path.glob("reports/scans/*/report.md")
+    assert "**Inconclusive.**" in report.read_text()
     assert "limit used up" in result.output
     assert "says nothing about the package" in result.output
 

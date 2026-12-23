@@ -19,7 +19,7 @@ dependencies = [
 echo-frontier = "echo_frontier.cli:app"
 
 [dependency-groups]
-dev = ["pytest>=8.0"]
+dev = ["markdown-it-py>=3.0", "pytest>=8.0"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/echo_frontier"]
