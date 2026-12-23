@@ -2,10 +2,11 @@ from pathlib import Path
 from typing import Annotated, NoReturn
 
 import typer
-from pydantic import BaseModel, ValidationError
+from pydantic import ValidationError
 
 from . import __version__
 from .config import Limits, LLMSettings
+from .connect import ask_for_model, connected_settings, try_models
 from .errors import ConfigError, EchoFrontierError
 from .llm import create_provider
 from .models.package import Ecosystem, PackageRef
@@ -61,15 +62,27 @@ def _package_ref(ecosystem: Ecosystem, package: str, version: str) -> PackageRef
         _fail(_reasons(error), EXIT_USAGE)
 
 
-def _live_settings() -> LLMSettings:
+def _connected() -> LLMSettings:
+    """Every command starts here: without a model, Echo Frontier does not run."""
     try:
-        settings = LLMSettings()
-        settings.require_live()
+        return connected_settings()
     except ValidationError as error:
         _fail(_reasons(error), EXIT_USAGE)
     except ConfigError as error:
         _fail(str(error), EXIT_USAGE)
-    return settings
+    except EchoFrontierError as error:
+        _fail(f"{error} Nothing was saved.", EXIT_FAILURE)
+
+
+@app.command()
+def setup() -> None:
+    """Choose how to reach a model: a Claude subscription or an API key."""
+    try:
+        ask_for_model()
+    except ValidationError as error:
+        _fail(f"{_reasons(error)}. Nothing was saved.", EXIT_USAGE)
+    except EchoFrontierError as error:
+        _fail(f"{error} Nothing was saved.", EXIT_FAILURE)
 
 
 @app.command()
@@ -83,7 +96,7 @@ def scan(
 ) -> None:
     """Scan one package version with a live model. Needs an API key or a Claude login."""
     ref = _package_ref(ecosystem, package, version)
-    settings = _live_settings()
+    settings = _connected()
     limits = Limits(max_files=max_files, max_chunks=max_chunks)
     try:
         check_folder(output_dir)
@@ -112,6 +125,7 @@ def inspect(
 ) -> None:
     """Show what a scan would read and skip, without calling a model."""
     ref = _package_ref(ecosystem, package, version)
+    _connected()
     try:
         artifact, _, source = load_source(ref, Limits(max_files=max_files, max_chunks=max_chunks))
     except EchoFrontierError as error:
@@ -168,36 +182,23 @@ def _finish(report: ScanReport, folder: Path) -> None:
 @app.command()
 def demo(output_dir: OutputOption = DEFAULT_FOLDER) -> None:
     """Create a sample report that shows everything a report can contain. Asks no model."""
+    _connected()
     typer.echo("SYNTHETIC SAMPLE: the package and its findings are invented. No model was asked.\n")
     _finish(scan_demo(), output_dir)
-
-
-class _Probe(BaseModel):
-    answer: int
 
 
 @app.command("check-model")
 def check_model() -> None:
     """Send one tiny question to each configured model, to test your setup."""
-    settings = _live_settings()
-    row("Provider", settings.llm_provider)
-    answered = {}
-    for role, model in (("Discovery", settings.model), ("Review", settings.review_model)):
-        if model is None:
-            row(role, "not configured (optional)")
-            continue
-        try:
-            reply = create_provider(settings, model).complete(
-                "You answer arithmetic questions.", "What is 6 times 7?", _Probe
-            )
-        except EchoFrontierError as error:
-            _fail(f"{role.lower()} model {model}: {error}", EXIT_FAILURE)
-        if reply.value.answer != 42:
-            _fail(f"{role.lower()} model {model} gave a wrong answer", EXIT_FAILURE)
-        answered[role] = reply.model
-        row(role, f"{model} works (answered as {reply.model})")
-    if len(answered) == 2 and len(set(answered.values())) == 1:
-        _fail("both names lead to the same model, so review is not independent", EXIT_USAGE)
+    settings = _connected()
+    row("Provider", str(settings.llm_provider))
+    try:
+        for role, text in try_models(settings):
+            row(role, text)
+    except ConfigError as error:
+        _fail(str(error), EXIT_USAGE)
+    except EchoFrontierError as error:
+        _fail(str(error), EXIT_FAILURE)
 
 
 @app.command()

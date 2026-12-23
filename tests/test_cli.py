@@ -3,14 +3,15 @@ from tarfile import SYMTYPE
 
 import pytest
 from archives import member, tgz
+from live import LiveModel
 from registry import NPM_FILE, NPM_META, FakeRegistry, npm_manifest
 from typer.testing import CliRunner
 
 from echo_frontier.cli import app
-from echo_frontier.errors import ModelAccessError
-from echo_frontier.llm import Completion
+from echo_frontier.connect import try_models
 from echo_frontier.reporting import check_folder
 
+pytestmark = pytest.mark.usefixtures("connected")
 runner = CliRunner()
 SCAN = ["scan", "--ecosystem", "npm", "--package", "is-number", "--version"]
 
@@ -18,28 +19,14 @@ SCAN = ["scan", "--ecosystem", "npm", "--package", "is-number", "--version"]
 def test_help_lists_every_command():
     result = runner.invoke(app, ["--help"])
     assert result.exit_code == 0
-    for command in ("scan", "inspect", "demo", "version"):
+    for command in ("setup", "scan", "inspect", "demo", "check-model", "version"):
         assert command in result.output
 
 
-def test_scan_rejects_a_tag_before_asking_for_a_key():
+def test_scan_rejects_a_tag():
     result = runner.invoke(app, [*SCAN, "latest"])
     assert result.exit_code == 2
     assert "not an exact npm version" in result.output
-
-
-def test_scan_names_missing_configuration():
-    result = runner.invoke(app, [*SCAN, "7.0.0"])
-    assert result.exit_code == 2
-    assert "OPENAI_API_KEY" in result.output
-
-
-def test_scan_explains_an_invalid_reviewer(monkeypatch):
-    monkeypatch.setenv("OPENAI_MODEL", "model-a")
-    monkeypatch.setenv("OPENAI_REVIEW_MODEL", "model-a")
-    result = runner.invoke(app, [*SCAN, "7.0.0"])
-    assert result.exit_code == 2
-    assert "not independent review" in result.output
 
 
 @pytest.fixture
@@ -132,47 +119,53 @@ def test_demo_labels_its_output():
         assert text in result.output
 
 
-SEEN = dict(chunk_id="?", line=1, operation="exec(cmd)", reason="the caller passes a command")
+HARMLESS = b"""\
+/** Add two numbers. */
+module.exports = function add(a, b) {
+  return Number(a) + Number(b);
+};
+"""
+RISKY = b"""\
+const { exec } = require("child_process");
+/** Compress the folder whose name the website visitor typed. */
+exports.compress = (name, done) => exec("tar -czf out.tgz uploads/" + name, done);
+"""
 
 
 @pytest.fixture
-def scanned(served, monkeypatch):
-    """Scan a one-file package with a model that gives `reply`, or raises it."""
+def scanned(served, settings, monkeypatch):
+    """Scan a one-file package with the connected models."""
 
-    def scan(reply):
-        class Fake:
-            def complete(self, system, user, schema):
-                if isinstance(reply, BaseException):
-                    raise reply
-                return Completion(schema(candidates=reply, dismissed=[SEEN]), "real-model")
-
-        served(tgz(member("package/a.js", b"exec(cmd)\n")))
-        monkeypatch.setenv("LLM_PROVIDER", "claude")
-        monkeypatch.setenv("CLAUDE_MODEL", "opus")
-        monkeypatch.setattr("echo_frontier.cli.create_provider", lambda *_: Fake())
+    def scan(code, **faults):
+        monkeypatch.setattr(
+            "echo_frontier.cli.create_provider", lambda _, model: LiveModel(settings, model, **faults)
+        )
+        served(tgz(member("package/a.js", code)))
         return runner.invoke(app, ["scan", *INSPECT[1:]])
 
     return scan
 
 
-def test_scan_without_candidates_does_not_claim_safety(scanned):
-    result = scanned([])
+def test_scan_without_candidates_does_not_claim_safety(scanned, tmp_path):
+    result = scanned(HARMLESS)
     assert result.exit_code == 0
-    assert "real-model" in result.output
     assert "does not mean the package is safe" in result.output
-    assert "Why not: the caller passes a command" in result.output
+    assert "not created, because no finding is strong enough" in result.output
+    (folder,) = (tmp_path / "reports/scans").iterdir()
+    assert not (folder / "customer-advisory.html").exists()
 
 
-def test_scan_saves_a_live_report(scanned, tmp_path):
-    result = scanned([])
+def test_scan_prints_and_saves_a_live_report(scanned, tmp_path):
+    result = scanned(RISKY)
+    assert result.exit_code == 0
     (folder,) = (tmp_path / "reports/scans").iterdir()
     report = json.loads((folder / "report.json").read_text())
-    assert report["metadata"]["mode"] == "live"
-    assert report["metadata"]["discovery_models"] == ["real-model"]
-    assert folder.name in result.output
+    metadata = report["metadata"]
+    assert metadata["mode"] == "live"
+    assert "command_injection" in [f["candidate"]["family"] for f in report["findings"]]
+    for name in (folder.name, *metadata["discovery_models"], *metadata["review_models"]):
+        assert name in result.output
     assert "SYNTHETIC" not in (folder / "researcher-report.html").read_text()
-    assert not (folder / "customer-advisory.html").exists()
-    assert "not created, because no finding is strong enough" in result.output
 
 
 def test_the_result_is_printed_even_if_it_cannot_be_saved(tmp_path):
@@ -183,9 +176,9 @@ def test_the_result_is_printed_even_if_it_cannot_be_saved(tmp_path):
     assert "could not be saved" in result.output
 
 
-def test_an_unusable_folder_is_found_before_the_model_is_paid(scanned, monkeypatch, tmp_path):
+def test_an_unusable_folder_is_found_before_the_model_is_paid(scanned, tmp_path):
     (tmp_path / "reports").write_text("")
-    result = scanned(AssertionError("the model must not be called"))
+    result = scanned(RISKY, failures={1: AssertionError("the model must not be called")})
     assert result.exit_code == 2
     assert "cannot write to reports/scans" in result.output
 
@@ -198,52 +191,50 @@ def test_a_read_only_folder_is_refused(tmp_path):
 
 
 def test_an_interrupted_scan_says_that_nothing_was_saved(scanned, tmp_path):
-    result = scanned(KeyboardInterrupt())
+    result = scanned(RISKY, failures={1: KeyboardInterrupt()})
     assert result.exit_code == 130
     assert "nothing was saved" in result.output
     assert list((tmp_path / "reports/scans").iterdir()) == []
 
 
-def test_scan_fails_when_the_model_never_answered(scanned, tmp_path):
-    result = scanned(ModelAccessError("limit used up"))
+def test_scan_fails_when_the_model_never_answered(served, settings, monkeypatch, tmp_path):
+    monkeypatch.setenv(f"{settings.llm_provider.upper()}_MODEL", "no-such-model")
+    served(tgz(member("package/a.js", RISKY)))
+    result = runner.invoke(app, ["scan", *INSPECT[1:]])
     assert result.exit_code == 1
     (report,) = tmp_path.glob("reports/scans/*/researcher-report.html")
     assert "<b>Inconclusive.</b>" in report.read_text()
-    assert "limit used up" in result.output
+    assert f"Check {settings.llm_provider.upper()}_MODEL" in " ".join(result.output.split())
     assert "says nothing about the package" in result.output
 
 
 @pytest.fixture
-def claude_models(monkeypatch):
-    """Configure the Claude provider, with a fake that answers as the given real models."""
-
-    def configure(names, **settings):
-        for key, value in settings.items():
-            monkeypatch.setenv(key, value)
-
-        class Fake:
-            def __init__(self, model):
-                self.model = model
-
-            def complete(self, system, user, schema):
-                return Completion(schema(answer=42), names[self.model])
-
-        monkeypatch.setattr("echo_frontier.cli.create_provider", lambda _, model: Fake(model))
-
-    monkeypatch.setenv("LLM_PROVIDER", "claude")
-    return configure
+def ask_once(settings, monkeypatch):
+    monkeypatch.setattr(
+        "echo_frontier.connect.create_provider", lambda _, model: LiveModel(settings, model)
+    )
 
 
-def test_check_model_reports_what_answered(claude_models):
-    claude_models({"opus": "claude-opus-5-6"}, CLAUDE_MODEL="opus")
+def test_check_model_reports_what_answered(ask_once, settings):
     result = runner.invoke(app, ["check-model"])
     assert result.exit_code == 0
-    assert "opus works (answered as claude-opus-5-6)" in result.output
+    assert f"{settings.model} works (answered as " in result.output
+    assert f"{settings.review_model} works (answered as " in result.output
 
 
-def test_check_model_sees_through_aliases(claude_models):
-    same = "claude-opus-5-6"
-    claude_models({"opus": same, same: same}, CLAUDE_MODEL="opus", CLAUDE_REVIEW_MODEL=same)
+def test_check_model_sees_through_aliases(ask_once, settings, monkeypatch):
+    (_, text), *_ = try_models(settings)
+    full_name = text.partition("answered as ")[2].rstrip(")")
+    if full_name == settings.model:
+        pytest.skip("the configured name is not an alias")
+    monkeypatch.setenv(f"{settings.llm_provider.upper()}_REVIEW_MODEL", full_name)
     result = runner.invoke(app, ["check-model"])
     assert result.exit_code == 2
-    assert "not independent" in result.output
+    assert "not be independent" in result.output
+
+
+def test_check_model_names_the_model_that_does_not_work(settings, monkeypatch):
+    monkeypatch.setenv(f"{settings.llm_provider.upper()}_MODEL", "no-such-model")
+    result = runner.invoke(app, ["check-model"])
+    assert result.exit_code == 1
+    assert "Discovery model no-such-model" in result.output

@@ -4,10 +4,10 @@ from ..config import LLMSettings, Provider
 from ..errors import ConfigError
 from .base import Completion, LLMProvider
 from .batch import OnAnswer, ask_all
-from .claude_cli import ClaudeCliProvider
+from .claude_cli import ClaudeCliProvider, check_login
 from .openai_compatible import OpenAICompatibleProvider
 
-__all__ = ["Completion", "LLMProvider", "OnAnswer", "ask_all", "create_provider"]
+__all__ = ["Completion", "LLMProvider", "OnAnswer", "ask_all", "check_login", "create_provider"]
 
 
 def create_provider(settings: LLMSettings, model: str) -> LLMProvider:
