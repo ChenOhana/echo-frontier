@@ -12,8 +12,11 @@ from ..models.finding import (
 from .evidence import normalise
 
 _SEVERITIES = list(Severity)  # most severe first
-# Two names for the same problem: data that turns into code.
-_SAME_FAMILY = {VulnerabilityFamily.UNSAFE_DESERIALIZATION: VulnerabilityFamily.CODE_INJECTION}
+# Two names for the same problem: data that turns into code, and input that is too costly.
+_SAME_FAMILY = {
+    VulnerabilityFamily.UNSAFE_DESERIALIZATION: VulnerabilityFamily.CODE_INJECTION,
+    VulnerabilityFamily.REGEX_DENIAL_OF_SERVICE: VulnerabilityFamily.DENIAL_OF_SERVICE,
+}
 _MIN_COPY_QUOTE = 20  # shorter lines, such as "return value;", repeat by chance
 
 

@@ -114,6 +114,16 @@ WORDING = {
             "Set time limits for requests.",
         ),
     ),
+    Family.DENIAL_OF_SERVICE: Wording(
+        name="denial of service",
+        problem="use far too much time or memory on some input",
+        impact="An attacker could make your application slow or unavailable.",
+        affected="data from outside sources reaches this package without a size limit",
+        actions=(
+            "Limit the size of untrusted data before it reaches this package.",
+            "Set time and memory limits for requests.",
+        ),
+    ),
     Family.AUTHORIZATION_BYPASS: Wording(
         name="authorization bypass",
         problem="allow an action without the right permission check",
