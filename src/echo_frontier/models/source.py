@@ -126,10 +126,19 @@ class ExtractedPackage(FrozenModel):
     skipped: tuple[SkippedFile, ...] = ()
 
 
+class Readme(FrozenModel):
+    """What the package tells its users. The author can write anything here, true or not."""
+
+    path: RelativePath
+    lines: tuple[tuple[int, str], ...]  # line number and text
+    complete: bool
+
+
 class SourceInventory(FrozenModel):
     ref: PackageRef
     files: tuple[SourceFile, ...]
     skipped: tuple[SkippedFile, ...] = ()
+    readme: Readme | None = None
 
     def get(self, path: str) -> SourceFile | None:
         return next((f for f in self.files if f.path == path), None)
@@ -157,6 +166,7 @@ class PreparedSource(FrozenModel):
     ref: PackageRef
     chunks: tuple[SourceChunk, ...]  # most security-relevant first
     entry_points: tuple[str, ...] = ()
+    readme: Readme | None = None
     files_in_package: int = Field(ge=0)
     files_total: int = Field(ge=0)  # readable source files, before limits
     chunks_total: int = Field(ge=0)

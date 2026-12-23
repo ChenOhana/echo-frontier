@@ -72,6 +72,7 @@ def prepare(inventory: SourceInventory, limits: Limits) -> PreparedSource:
         ref=inventory.ref,
         chunks=tuple(chosen),
         entry_points=tuple(sorted(entry_points)),
+        readme=inventory.readme,
         files_in_package=len(inventory.files) + len(inventory.skipped),
         files_total=len(inventory.files),
         chunks_total=sum(totals.values()),

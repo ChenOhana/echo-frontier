@@ -10,6 +10,7 @@ from ..models.source import (
     SourceInventory,
 )
 from .classify import classify_path, content_problem, language_from_shebang
+from .readme import read_readme
 from .redact import redact
 
 
@@ -31,7 +32,12 @@ def build_inventory(package: ExtractedPackage, limits: Limits) -> SourceInventor
             seen[result.sha256] = path
             files.append(result)
 
-    return SourceInventory(ref=package.ref, files=tuple(files), skipped=tuple(skipped))
+    return SourceInventory(
+        ref=package.ref,
+        files=tuple(files),
+        skipped=tuple(skipped),
+        readme=read_readme(package),
+    )
 
 
 def _read(package: ExtractedPackage, path: str, limits: Limits) -> SourceFile | SkippedFile:
