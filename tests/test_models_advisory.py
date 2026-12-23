@@ -11,6 +11,7 @@ FIELDS = dict(
     provisional_severity="high",
     summary="Synthetic",
     potential_impact="Synthetic",
+    when_affected="Synthetic",
     proposed_mitigations=("Restrict untrusted input",),
 )
 
@@ -24,6 +25,7 @@ def test_banner_is_always_present():
     [
         {"banner": "FINAL"},
         {"remediation_status": "Fixed in 1.0.1"},
+        {"verification_status": "Confirmed"},
         {"cve_id": "CVE-2026-0001"},
         {"fixed_version": "1.0.1"},
         {"source_path": "lib/a.js"},
