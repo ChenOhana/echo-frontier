@@ -44,6 +44,16 @@ def test_two_names_for_one_kind_of_problem_can_merge(names):
     assert merged["c2"] == "c1"
 
 
+def test_a_copy_is_recognised_when_more_of_it_is_quoted():
+    first, _, *sinks = CODE.split("\n")
+    evidence = [
+        cite("source", "dist/a.js", 2, first),
+        cite("sink", "dist/a.js", 4, "\n".join(sinks[:2]), end=5),
+    ]
+    longer = make_candidate(candidate_id="c2", evidence=evidence)
+    assert merge(claim("c1"), longer)["c2"] == "c1"
+
+
 def test_different_problems_stay_apart():
     other_input = claim("c2", sources=(2,))
     more_operations = claim("c3", sinks=(3, 4))

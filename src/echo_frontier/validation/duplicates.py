@@ -88,7 +88,9 @@ def _overlaps(x: _Place, y: _Place) -> bool:
 
 
 def _is_copy(x: _Place, y: _Place) -> bool:
-    return x.path != y.path and x.code == y.code and len(x.code) >= _MIN_COPY_QUOTE
+    """The same code in another file. The model may quote a line more or less of each copy."""
+    shorter, longer = sorted((x.code, y.code), key=len)
+    return x.path != y.path and len(shorter) >= _MIN_COPY_QUOTE and shorter in longer
 
 
 def _places(finding: Finding, role: EvidenceRole) -> list[_Place]:
