@@ -39,7 +39,7 @@ Local Python is 3.14.4. Only Python 3.14 is supported.
 | 4 | Provider (HTTPX and mock), discovery, synthetic package | `echo-frontier demo` prints raw candidates offline |
 | 5 | Evidence validation, deduplication, **independent review** | Demo catches the fabricated reference and the sanitized false positive |
 | 6 | Scoring and queue routing | Demo shows ranked queue and watchlist with rationale |
-| 7 | Advisory, JSON and Markdown reports | Open the generated report |
+| 7 | Advisory, HTML pages and JSON report | Open the generated pages |
 | 8 | Orchestrator, failure handling, `scan` end to end | Live scan of a real package |
 | 9 | Clean-machine test of `AGENT_SETUP.md`, submission documents | Follow the file from an empty directory |
 
@@ -52,6 +52,7 @@ Tests are written with each phase.
 - **`demo` arrives in phase 4 and grows.** It shows candidates first and gains each later stage.
 - **Added an `inspect` command.** It shows the download in phase 2, and previews coverage from
   phase 3, before any paid model call.
+- **HTML replaces the Markdown report** (decided 2026-12-23), split into a researcher and a customer page.
 - **Added two statuses:** `REJECTED_INVALID_EVIDENCE` and `MERGED_DUPLICATE`, so the report can
   explain every removed candidate.
 - **"Stop remote analysis" on a likely zero-day** means that no further model call mentions that
@@ -241,6 +242,17 @@ The plan's usage limit was reached before any review ran. Two reviews by Claude 
   free field of a report. A Markdown parser found no active content and an unchanged structure.
 - 21 deliberate faults in the escaping, file permissions, advisory and summary rules: the tests catch 20. The
   other one lets an existing folder be reused, and a second rule still stops files from being overwritten.
+
+### HTML pages (2026-12-23)
+
+These replaced the Markdown report described above. No model calls were made.
+
+- Checked in Chrome with the demo and a fuller invented report: light, dark, 500 pixels wide, and printed. The
+  researcher page was also opened in Firefox. Printing first showed the `DRAFT` banner on one page only. It is
+  now on every page.
+- Hostile text (scripts, event handlers, closing tags, template code, invisible characters) in every free field
+  added no active content to either page.
+- 19 deliberate faults in the escaping, the content policy, the customer file and the warnings: all caught.
 
 ## Assumptions
 

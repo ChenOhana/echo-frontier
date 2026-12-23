@@ -23,7 +23,7 @@
       | actionable | watchlist | rejected
  [I] advisory --------- no LLM: template from controlled vocabulary
       |
- [J] reporting -------- local JSON + Markdown
+ [J] reporting -------- researcher page, customer page, JSON (all local)
 
  [K] orchestrator + CLI wire the stages together and hold no analysis logic
 ```
@@ -44,7 +44,7 @@ score, what does a customer see) is made by deterministic code we can test and e
 | G | `validation/` | candidates + inventory -> validated + rejected | call an LLM or repair a reference |
 | H | `prioritization/` | candidate + validation + review -> score, queue | read model self-confidence as truth |
 | I | `advisory/` | scored candidate -> `CustomerAdvisory` | include code, paths, or model prose |
-| J | `reporting/` | `ScanReport` -> JSON, Markdown | send anything over the network |
+| J | `reporting/` | `ScanReport` -> two HTML pages, JSON | send anything over the network |
 | K | `orchestrator.py`, `cli.py` | wiring, failures, exit codes | analyse, score, or validate |
 
 Dependency rule: every module imports `models`. `discovery/` and `review/` also use `llm/`, and
@@ -68,7 +68,8 @@ def merge_duplicates(fs: list[Finding]) -> list[Finding]: ...
 def review(fs: list[Finding], inv: SourceInventory, llm: LLMProvider, ...) -> ReviewResult: ...
 def prioritize(fs: Sequence[Finding]) -> list[Finding]: ...
 def draft_advisory(f: Finding) -> CustomerAdvisory: ...
-def render(r: ScanReport) -> str: ...
+def researcher_report(r: ScanReport) -> str: ...
+def customer_advisory(drafts: Sequence[CustomerAdvisory]) -> str: ...
 def save(r: ScanReport, folder: Path) -> SavedReport: ...
 ```
 
@@ -105,7 +106,7 @@ and this prototype has none.
 7. **"No coverage" is not "no findings".** If nothing could be analysed, the report says the
    scan is inconclusive and the exit code is non-zero.
 8. **Package content is hostile everywhere.** It is delimited as data in prompts, and escaped
-   in Markdown and terminal output.
+   in HTML and terminal output.
 
 9. **Escaping entries fail the archive; links are skipped.** No honest package writes outside its
    own directory, but some contain links. Links are recorded and never created.
@@ -154,9 +155,13 @@ and this prototype has none.
 26. **An advisory cannot leak what it never sees.** It is built from the package version, the family and the
     severity. The cost is that it is general: it does not say which function is affected. A person would add
     that after confirming the finding, if customers need it to protect themselves.
-27. **Watchlist findings get a draft too, with a note not to use it yet.** Removed claims get none.
-28. **Package and model text cannot add links, images, HTML or headings to a report.** A remote image could
-    tell an attacker who opened it. Only bold, inline code and simple lists keep their meaning.
+27. **Researcher and customer get separate files.** The customer page is built from the drafts alone, so scores,
+    code and removed claims cannot reach it. Watchlist drafts stay in the researcher report, so a weak claim is
+    not sent by accident. Findings of one family give the same advice, so customers see it once.
+28. **Reports are HTML, not Markdown.** A ranked list with severity, scores and evidence is easier to judge at a
+    glance. HTML can also carry an attack, so there are two barriers. Jinja2 escapes every value, and a
+    content policy in the page forbids scripts and network access. Only bold, inline code and simple lists
+    in model text keep their meaning.
 29. **The terminal and the report share their wording** (`wording.py`), and both read one `ScanReport`. The
     result is printed before it is saved, so a full disk does not lose a paid scan.
 

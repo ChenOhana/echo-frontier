@@ -107,15 +107,19 @@ Only your user account can open it, and nothing is sent anywhere.
 
 | File | For |
 |---|---|
-| `report.md` | A security researcher: summary, ranked findings with evidence, draft advisories, removed claims, gaps |
+| `researcher-report.html` | A security researcher: summary, ranked findings with evidence, removed claims, gaps |
+| `customer-advisory.html` | A customer: the draft advisories for the strongest findings, and nothing internal |
 | `report.json` | Other tools: everything above in full, including every skipped file |
 
-**The report is confidential.** It can describe unpublished vulnerabilities.
+Open the pages in any browser. They work offline, contain no scripts, and can be saved as PDF from the print
+menu. If no finding is strong enough to look at first, no customer file is created.
+
+**The researcher report is confidential.** It can describe unpublished vulnerabilities.
 
 Each open finding also gets a **draft customer advisory**. It says which package version may be affected, the
 kind of problem, the possible impact, who is affected and what to do now. It leaves out file names, code and
 how an attack works. Fixed wording for each vulnerability family is used, and no text from a model, so
-nothing can leak by accident. Every draft says `DRAFT — UNVERIFIED — NOT FOR DISTRIBUTION`.
+nothing can leak by accident. Drafts for watchlist findings stay in the researcher report. Every draft says `DRAFT — UNVERIFIED — NOT FOR DISTRIBUTION`.
 
 ## Look at a real package
 
