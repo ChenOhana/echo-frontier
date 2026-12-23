@@ -120,10 +120,15 @@ def test_pages_have_no_scripts_and_load_nothing():
             assert name not in ("src", "style") and not name.startswith("on")
             assert name != "href" or value.startswith("#")
         style = re.search("<style>(.*?)</style>", html, re.DOTALL)[1]
-        assert "url(" not in style and "@import" not in style
+        addresses = re.findall(r"url\((.{0,28})", style)
+        assert addresses == ["data:font/woff2;base64,d09GM"] * 3  # the fonts are inside the page
+        assert "@import" not in style
         digest = base64.b64encode(hashlib.sha256(style.encode()).digest()).decode()
         (policy,) = [v for _, name, v in page.attributes if name == "content" and "default-src" in v]
-        assert policy.startswith(f"default-src 'none'; style-src 'sha256-{digest}'")
+        assert policy == (
+            f"default-src 'none'; style-src 'sha256-{digest}'; font-src data:; "
+            "base-uri 'none'; form-action 'none'"
+        )
 
 
 def test_every_link_leads_somewhere():
@@ -149,13 +154,14 @@ def test_lists_and_titles_show_code_as_code():
 def test_the_researcher_report_answers_what_a_reader_needs():
     words = Page(researcher_report(scan_demo(Limits()))).words
     order = [
-        "CONFIDENTIAL", "SYNTHETIC DEMO", "Look at first 1", "Watchlist 1", "Removed 3",
-        "Code covered 100% complete", "What happened to all 5 claims", "Ranked findings",
-        "Why priority 81.5", "2 of 2 quotes match", "lib/backup.js:7", "matches the file",
+        "CONFIDENTIAL", "SYNTHETIC DEMO", "1 finding to look at", "None is confirmed",
+        "100% of the code analysed, coverage complete", "Discover", "5 claims Validate",
+        "1 invalid evidence", "1 duplicate", "3 valid Review", "1 rejected", "2 left Score",
+        "Look at first 1", "Watchlist 1", "Ranked findings", "Why priority 81.5", "2 of 2 quotes match", "lib/backup.js:7", "matches the file",
         "The reviewer tried to disprove it", "The reviewer's full reasoning", "Why it may be wrong",
         "suggests LOW instead", "below 40", "held back until there is more evidence", BANNER,
         "Removed claims", "Rejected by the reviewer", "quote not found", "same as",
-        "Seen by the model, but not reported", "Coverage and limits", "cannot tell you", "SHA-256",
+        "Seen, but not reported", "Coverage and limits", "cannot tell you", "SHA-256",
     ]  # fmt: skip
     position = 0
     for item in order:
@@ -201,6 +207,7 @@ def test_customers_see_the_same_advice_once_with_the_higher_severity():
 def test_an_empty_result_is_not_called_safe():
     words = Page(researcher_report(make_report())).words
     assert "No candidates were reported. That does not mean the package is safe." in words
+    assert "no findings reported" in words
     assert "Ranked findings" not in words
 
 
@@ -208,6 +215,8 @@ def test_an_inconclusive_scan_shows_no_reassuring_numbers():
     report = make_report()
     coverage = report.coverage.model_copy(update={"code_files_analyzed": 0})
     words = Page(researcher_report(report.model_copy(update={"coverage": coverage}))).words
+    assert "could not be analysed" in words
+    assert "no findings reported" not in words
     assert "Inconclusive. No code was analysed" in words
     assert "Look at first" not in words
     assert "No candidates were reported" not in words
@@ -226,9 +235,11 @@ def test_missing_review_and_partial_coverage_are_stated():
     words = Page(researcher_report(report_with("plain"))).words
     assert "Coverage is partial." in words
     assert "No independent review." in words
+    assert "Review not run" in words
     demo = Page(researcher_report(scan_demo(Limits()))).words
     assert "Coverage is partial." not in demo
     assert "No independent review." not in demo
+    assert "Review other AI" in demo
 
 
 def test_every_skipped_file_is_listed():

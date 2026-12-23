@@ -2,20 +2,49 @@
 <span class="severity {{ level }}"><svg viewBox="0 0 22 10" aria-hidden="true">{% for step in range(4) %}<rect x="{{ step * 6 }}" y="{{ 6 - step * 2 }}" width="4" height="{{ 4 + step * 2 }}"{% if step >= levels[level] %} class="off"{% endif %}/>{% endfor %}</svg>{{ level }}</span>
 {% endmacro %}
 
-{% macro bar(value, kind="") %}
-<svg class="bar {{ kind }}" viewBox="0 0 100 1" preserveAspectRatio="none" aria-hidden="true"><rect width="{{ value|num }}" height="1"/></svg>
+{% macro bar(value) %}
+<svg class="bar" viewBox="0 0 100 1" preserveAspectRatio="none" aria-hidden="true"><rect width="{{ value|num }}" height="1"/></svg>
 {% endmacro %}
 
 {% macro bullets(items) %}
 <ul>{% for item in items %}<li>{{ item|line }}</li>{% endfor %}</ul>
 {% endmacro %}
 
+{% macro ripple() %}
+<svg class="ripple" viewBox="0 0 1500 420" aria-hidden="true">{% for i in range(8) %}<ellipse cx="750" cy="210" rx="{{ 170 + i * 105 }}" ry="{{ 34 + i * 25 }}" stroke-width="{{ 2 - i * 0.1 }}" opacity="{{ "%.2f"|format(0.7 - i * 0.06) }}"/>{% endfor %}</svg>
+{% endmacro %}
+
+{% macro icon(name) %}
+<svg viewBox="0 0 22 22" aria-hidden="true"><path d="{{ {
+"discover": "M11 3l1.9 6.1L19 11l-6.100 1.900L11 19l-1.900-6.100L3 11l6.100-1.900z",
+"validate": "M11 3l7 2.500v5c0 4.500-3 7.300-7 8.500-4-1.200-7-4-7-8.500v-5zM8 11l2.200 2.200L14.300 9",
+"review": "M2.500 11C4.500 7.300 7.500 5.500 11 5.500s6.500 1.800 8.500 5.500c-2 3.700-5 5.500-8.500 5.500S4.500 14.700 2.500 11zM11 8.500a2.500 2.500 0 1 0 0 5a2.500 2.500 0 1 0 0-5",
+"score": "M5 18v-5M11 18V8M17 18V4"}[name] }}"/></svg>
+{% endmacro %}
+
+{% macro journey(steps, first, watch) %}
+<ol class="path">
+{% for step in steps %}
+<li class="{{ step.kind }}">
+{% if step.arriving %}<span class="in">{{ step.arriving }}</span>{% endif %}
+<div class="step">{{ icon(step.icon) }}<span><b>{{ step.name }}</b><small>{{ step.note }}</small></span></div>
+{% if step.removed %}<ul class="out">{% for label in step.removed %}<li>{{ label }}</li>{% endfor %}</ul>{% endif %}
+</li>
+{% endfor %}
+<li class="end"><span class="in">ranked</span><div class="ends">
+<a class="first" href="#findings">Look at first <b>{{ first }}</b></a><a class="watch" href="#findings">Watchlist <b>{{ watch }}</b></a></div></li>
+</ol>
+{% endmacro %}
+
 {% macro advisory(draft, ids) %}
-<div class="lead">
-<p class="kicker">Security advisory</p>
-<h2>{{ draft.title }}</h2>
-<p class="summary">{{ draft.summary }}</p>
-</div>
+{% set what, _, where = draft.title.rpartition(" in ") %}
+<header class="hero">
+{{ ripple() }}
+<div class="kicker">Security advisory</div>
+<h2>{{ what }} <em>in {{ where }}</em></h2>
+<p>{{ draft.summary }}</p>
+</header>
+<div class="sheet">
 <dl class="facts">
 <div><dt>Provisional severity</dt><dd>{{ severity(draft.provisional_severity) }}</dd></div>
 <div><dt>Package</dt><dd>{{ draft.package }}</dd></div>
@@ -28,5 +57,6 @@
 <div class="pair">
 <section><h3>Fix</h3><p>{{ draft.remediation_status }}</p></section>
 <section><h3>What we know</h3><p>{{ draft.verification_status }}</p></section>
+</div>
 </div>
 {% endmacro %}

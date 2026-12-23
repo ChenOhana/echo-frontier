@@ -2,8 +2,10 @@
 
 import base64
 import hashlib
+import re
 from collections import Counter, defaultdict
 from collections.abc import Sequence
+from functools import cache
 from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
@@ -20,11 +22,6 @@ from .text import clean, code, line, rich
 _TEMPLATES = Path(__file__).parent / "templates"
 _SEVERITIES = list(Severity)  # most severe first
 _REGISTRIES = {"npm": "npm", "pypi": "PyPI"}
-_OUTCOMES = {
-    FindingStatus.REJECTED_BY_REVIEW: ("rejected", "Rejected by the reviewer"),
-    FindingStatus.REJECTED_INVALID_EVIDENCE: ("invalid", "Invalid evidence"),
-    FindingStatus.MERGED_DUPLICATE: ("duplicate", "Duplicate"),
-}
 
 _jinja = Environment(
     loader=FileSystemLoader(_TEMPLATES),
@@ -53,7 +50,8 @@ def researcher_report(report: ScanReport) -> str:
         report=report,
         registry=_REGISTRIES[report.artifact.ref.ecosystem],
         ranked=ranked,
-        outcomes=_outcomes(report),
+        headline=_headline(report),
+        journey=_journey(report),
         private_count=sum(finding.status is private for finding in ranked),
         synthetic=report.metadata.mode is ScanMode.OFFLINE_SYNTHETIC,
         inconclusive=coverage.status is CoverageStatus.INCONCLUSIVE,
@@ -84,22 +82,68 @@ def _distinct(drafts: Sequence[CustomerAdvisory]) -> list[tuple[CustomerAdvisory
     ]
 
 
-def _outcomes(report: ScanReport) -> list[tuple[str, str, int]]:
-    """What happened to every claim, so that the removed ones are as visible as the kept ones."""
+def _headline(report: ScanReport) -> str:
+    if report.coverage.status is CoverageStatus.INCONCLUSIVE:
+        return "could not be analysed"
+    count = len(report.actionable)
+    if count:
+        return f"{_count(count, 'finding')} to look at"
+    return "nothing to look at first" if report.findings else "no findings reported"
+
+
+def _journey(report: ScanReport) -> list[dict[str, object]]:
+    """How many claims each stage received and removed, so that removals are as visible as findings."""
     removed = Counter(finding.status for finding in report.removed)
-    rows = [
-        ("first", "Look at first", len(report.actionable)),
-        ("watch", "Watchlist", len(report.watchlist)),
-        *((kind, label, removed[status]) for status, (kind, label) in _OUTCOMES.items()),
-    ]
-    return [row for row in rows if row[2]]
+    invented = removed[FindingStatus.REJECTED_INVALID_EVIDENCE]
+    repeated = removed[FindingStatus.MERGED_DUPLICATE]
+    rejected = removed[FindingStatus.REJECTED_BY_REVIEW]
+    left = len(report.findings)
+    reviewed = bool(report.metadata.review_models)
+    return [
+        _stage("discover", "Discover", "AI model", kind="ai"),
+        _stage("validate", "Validate", "quotes", _count(left, "claim"), {
+            "invalid evidence": invented, "duplicate": repeated,
+        }),
+        _stage(
+            "review", "Review", "other AI" if reviewed else "not run", f"{left - invented - repeated} valid",
+            {"rejected": rejected}, kind="ai" if reviewed else "off",
+        ),
+        _stage("score", "Score", "fixed rules", f"{left - invented - repeated - rejected} left"),
+    ]  # fmt: skip
+
+
+def _stage(
+    icon: str, name: str, note: str, arriving: str = "", removed: dict[str, int] | None = None, kind: str = ""
+) -> dict[str, object]:
+    labels = [f"{count} {label}" for label, count in (removed or {}).items() if count]
+    return dict(icon=icon, name=name, note=note, arriving=arriving, removed=labels, kind=kind)
+
+
+def _count(number: int, noun: str) -> str:
+    return f"{number} {noun}{'' if number == 1 else 's'}"
+
+
+@cache
+def _style() -> tuple[Markup, Markup]:
+    """The style sheet with its fonts inside, and a policy that allows nothing else.
+
+    The policy is a second barrier after escaping: no scripts, and nothing from the network.
+    """
+
+    def embed(match: re.Match[str]) -> str:
+        data = base64.b64encode((_TEMPLATES / match[1]).read_bytes()).decode()
+        return f"url(data:font/woff2;base64,{data})"
+
+    css = (_TEMPLATES / "style.css").read_text(encoding="utf-8")
+    css = re.sub(r"url\((fonts/[\w-]+\.woff2)\)", embed, css)
+    digest = base64.b64encode(hashlib.sha256(css.encode()).digest()).decode()
+    policy = (
+        f"default-src 'none'; style-src 'sha256-{digest}'; font-src data:; "
+        "base-uri 'none'; form-action 'none'"
+    )
+    return Markup(css), Markup(policy)  # both are ours, not package text
 
 
 def _page(template: str, **values: object) -> str:
-    style = (_TEMPLATES / "style.css").read_text(encoding="utf-8")
-    digest = base64.b64encode(hashlib.sha256(style.encode()).digest()).decode()
-    # A second barrier after escaping: no scripts, nothing from the network, only this style sheet.
-    policy = f"default-src 'none'; style-src 'sha256-{digest}'; base-uri 'none'; form-action 'none'"
-    return _jinja.get_template(template).render(
-        style=Markup(style), policy=Markup(policy), **values
-    )  # both are ours, not package text
+    style, policy = _style()
+    return _jinja.get_template(template).render(style=style, policy=policy, **values)
