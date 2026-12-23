@@ -67,7 +67,7 @@ rect.first{fill:var(--kept)}rect.watch{fill:var(--held)}rect.rejected{fill:var(-
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 th{text-align:left;font-size:14px;font-weight:500;color:var(--soft);padding:0 14px 8px 0}
 td{border-top:1px solid var(--line);padding:13px 14px 13px 0;vertical-align:middle}td:last-child,th:last-child{padding-right:0}
-td a{font-weight:500;color:var(--ink)}
+td a{font-weight:500;color:var(--ink)}td:first-child{white-space:nowrap;min-width:max-content}
 .meter{display:grid;grid-template-columns:4ch 84px;gap:10px;align-items:center}.meter.strong{font-weight:600}
 
 .group{margin-top:20px;font-size:25px}.group+.soft{margin-top:-16px}
