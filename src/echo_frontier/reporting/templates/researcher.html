@@ -64,9 +64,17 @@
 {% macro entry(number, finding, weak) %}
 {% set claim = finding.candidate %}
 {% set score = finding.prioritization %}
-<article class="finding" id="finding-{{ number }}">
-<h3><span>{{ number }}</span>{{ claim.title|line }}</h3>
-<p class="facts">{{ ui.severity(score.severity.level) }} severity, <b>{{ claim.family|spaced|replace("ssrf", "SSRF")|replace("sql", "SQL") }}</b>. Priority {{ score.priority|num }}, confidence {{ score.confidence.score|num }}. Unverified.</p>
+<article class="finding{{ " light" if weak }}" id="finding-{{ number }}">
+<p class="number">{{ number }}</p>
+<h3>{{ claim.title|line }}</h3>
+<p class="facts">{{ ui.severity(score.severity.level) }} severity, <b>{{ claim.family|spaced|replace("ssrf", "SSRF")|replace("sql", "SQL") }}</b>. Unverified.</p>
+{% if not weak %}
+<dl class="scores">
+{% for name, value in [("Priority", score.priority), ("Severity", score.severity.score), ("Reachability", score.reachability.score), ("Confidence", score.confidence.score)] %}
+<div><dt>{{ name }}</dt><dd>{{ value|num }}</dd></div>
+{% endfor %}
+</dl>
+{% endif %}
 {% if finding.status == private %}<p class="alert"><b>Private review required.</b> Severe, well supported, and kept by the reviewer. Share it only privately.</p>{% endif %}
 <dl class="rows">
 <div><dt>Impact</dt><dd>{{ claim.impact|rich }}</dd></div>
@@ -113,12 +121,18 @@
 {% block body %}
 <body class="researcher">
 <main class="sheet">
-<header>
+<header class="cover">
+{{ ui.echo() }}
 <p class="secret">{{ report.confidentiality }}</p>
 <p class="kind">Vulnerability research report</p>
 <h1><mark>{{ ref.name }}</mark> {{ ref.version }}</h1>
-<p class="soft">{{ registry }} package. Scanned by Echo Frontier on {{ scan.started_at.strftime("%d %B %Y, %H:%M") }} UTC.</p>
 {% if synthetic %}<p class="demo">SYNTHETIC SAMPLE: invented package and findings, no model was asked</p>{% endif %}
+<dl class="card">
+<div><dt>Registry</dt><dd>{{ registry }}</dd></div>
+<div><dt>Scanned</dt><dd>{{ scan.started_at.strftime("%d %B %Y, %H:%M") }} UTC</dd></div>
+<div><dt>Discovery model</dt><dd>{{ scan.discovery_models|join(", ") or "none answered" }}</dd></div>
+<div><dt>Review model</dt><dd>{{ scan.review_models|join(", ") or "none" }}</dd></div>
+</dl>
 </header>
 
 <section>
@@ -210,8 +224,6 @@
 <div><dt>Archive</dt><dd>{{ artifact.filename }} ({{ "{:,}".format(artifact.size_bytes) }} bytes)</dd></div>
 <div><dt>SHA-256</dt><dd><span class="hash">{{ artifact.sha256 }}</span></dd></div>
 <div><dt>Registry hash</dt><dd>{{ "matches (%s)"|format(artifact.registry_digest_algorithm) if artifact.registry_digest_algorithm else "not published" }}</dd></div>
-<div><dt>Discovery model</dt><dd>{{ scan.discovery_models|join(", ") or "none answered" }}</dd></div>
-<div><dt>Review model</dt><dd>{{ scan.review_models|join(", ") or "none" }}</dd></div>
 <div><dt>Scan ID</dt><dd>{{ scan.scan_id }}</dd></div>
 <div><dt>Tool version</dt><dd>{{ scan.tool_version }}</dd></div>
 </dl>

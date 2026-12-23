@@ -120,7 +120,7 @@ def test_pages_have_no_scripts_and_load_nothing():
             assert name != "href" or value.startswith("#")
         style = re.search("<style>(.*?)</style>", html, re.DOTALL)[1]
         addresses = re.findall(r"url\((.{0,28})", style)
-        assert addresses == ["data:font/woff2;base64,d09GM"] * 2  # the fonts are inside the page
+        assert addresses == ["data:font/woff2;base64,d09GM"] * 3  # the fonts are inside the page
         assert "@import" not in style
         digest = base64.b64encode(hashlib.sha256(style.encode()).digest()).decode()
         (policy,) = [v for _, name, v in page.attributes if name == "content" and "default-src" in v]
@@ -196,7 +196,7 @@ def test_nothing_internal_reaches_the_customer(tmp_path):
     assert BANNER in page.words
     assert "Possible command injection in synthetic-demo-package" in page.words
     assert "No verified fix is available." in page.words
-    assert f"SHA-256 {scan_demo().artifact.sha256}" in page.words
+    assert f"SHA-256 of the examined archive {scan_demo().artifact.sha256}" in page.words
     assert page.tags["mark"] == 4  # the package, in the title and the summary of both drafts
     for internal in (
         "backup", "exec", "81.5", "riority", "onfidence", "eviewer", "invented", "atchlist",

@@ -3,22 +3,34 @@
 {% endmacro %}
 
 {% macro bullets(items) %}
-<ul>{% for item in items %}<li>{{ item|line }}</li>{% endfor %}</ul>
+{% if items|length == 1 %}<p>{{ items[0]|line }}</p>{% else %}<ul>{% for item in items %}<li>{{ item|line }}</li>{% endfor %}</ul>{% endif %}
+{% endmacro %}
+
+{# Rings that spread from one point, like an echo. #}
+{% macro echo() %}
+<svg class="echo" viewBox="0 0 400 400" aria-hidden="true">{% for i in range(1, 10) %}<circle cx="400" cy="0" r="{{ i * 44 }}" opacity="{{ "%.2f"|format(0.62 - i * 0.06) }}"/>{% endfor %}</svg>
 {% endmacro %}
 
 {% macro advisory(draft, ids) %}
 {% set name = draft.package.rpartition(" (")[0] %}
+<header class="cover">
+{{ echo() }}
+<p class="kind">Security advisory</p>
 <h2>{{ draft.title|named(name) }}</h2>
 <p class="lead">{{ draft.summary|named(name ~ " " ~ draft.affected_version) }}</p>
-<dl class="rows">
-<div><dt>Package</dt><dd><b>{{ draft.package }}</b>, version <b>{{ draft.affected_version }}</b></dd></div>
-<div><dt>SHA-256</dt><dd><span class="hash">{{ draft.archive_sha256 }}</span><p class="soft">Of the archive that was examined. Other files of this version have another hash, and may be affected too.</p></dd></div>
+<dl class="card">
+<div><dt>Package</dt><dd>{{ draft.package }}</dd></div>
+<div><dt>Version examined</dt><dd>{{ draft.affected_version }}</dd></div>
 <div><dt>Provisional severity</dt><dd>{{ severity(draft.provisional_severity) }}</dd></div>
+<div class="wide"><dt>SHA-256 of the examined archive</dt><dd class="hash">{{ draft.archive_sha256 }}</dd></div>
+</dl>
+</header>
+<dl class="rows">
 <div><dt>Are you affected?</dt><dd>{{ draft.when_affected }}</dd></div>
 <div><dt>Possible impact</dt><dd>{{ draft.potential_impact }}</dd></div>
 <div><dt>What you can do now</dt><dd>{{ bullets(draft.proposed_mitigations) }}<p class="soft">These steps lower the risk. They are not a fix.</p></dd></div>
 <div><dt>Fix</dt><dd>{{ draft.remediation_status }}</dd></div>
-<div><dt>What we know</dt><dd>{{ draft.verification_status }}</dd></div>
+<div><dt>What we know</dt><dd><p>{{ draft.verification_status }}</p><p>Other files of this version have another SHA-256, and may be affected too.</p></dd></div>
 <div><dt>Draft ID</dt><dd>{{ ids|join(", ") }}</dd></div>
 </dl>
 {% endmacro %}
