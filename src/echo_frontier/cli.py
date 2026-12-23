@@ -167,9 +167,9 @@ def _finish(report: ScanReport, folder: Path) -> None:
 
 @app.command()
 def demo(output_dir: OutputOption = DEFAULT_FOLDER) -> None:
-    """Run the pipeline offline on a synthetic package. Needs no API key."""
-    typer.echo("SYNTHETIC DEMO: invented package, scripted model answers, no network.\n")
-    _finish(scan_demo(Limits()), output_dir)
+    """Create a sample report that shows everything a report can contain. Asks no model."""
+    typer.echo("SYNTHETIC SAMPLE: the package and its findings are invented. No model was asked.\n")
+    _finish(scan_demo(), output_dir)
 
 
 class _Probe(BaseModel):

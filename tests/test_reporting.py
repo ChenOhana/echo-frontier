@@ -11,7 +11,6 @@ from factories import cite, make_candidate, make_inventory
 from test_models_report import make_report
 
 from echo_frontier.advisory import draft_advisory
-from echo_frontier.config import Limits
 from echo_frontier.models.finding import DismissedOperation, FindingStatus, ReviewerAssessment
 from echo_frontier.models.source import SkippedFile
 from echo_frontier.orchestrator import scan_demo
@@ -127,7 +126,7 @@ def test_pages_have_no_scripts_and_load_nothing():
 
 
 def test_every_link_leads_somewhere():
-    page = Page(researcher_report(scan_demo(Limits())))
+    page = Page(researcher_report(scan_demo()))
     ids = [value for _, name, value in page.attributes if name == "id"]
     assert len(ids) == len(set(ids))
     assert {v[1:] for _, name, v in page.attributes if name == "href"} <= set(ids)
@@ -147,14 +146,14 @@ def test_lists_and_titles_show_code_as_code():
 
 
 def test_the_researcher_report_answers_what_a_reader_needs():
-    words = Page(researcher_report(scan_demo(Limits()))).words
+    words = Page(researcher_report(scan_demo())).words
     order = [
-        "CONFIDENTIAL", "SYNTHETIC DEMO", "Look at first 1", "Watchlist 1", "Removed 3",
-        "Code covered 100% complete", "What happened to all 5 claims", "Ranked findings",
-        "Why priority 81.5", "2 of 2 quotes match", "lib/backup.js:7", "matches the file",
+        "CONFIDENTIAL", "SYNTHETIC SAMPLE", "Private review required", "Look at first 2", "Watchlist 4", "Removed 3",
+        "Code covered 92% partial", "What happened to all 9 claims", "Ranked findings",
+        "Why priority 81.5", "3 of 3 quotes match", "lib/backup.js:7", "matches the file",
         "The reviewer tried to disprove it", "The reviewer's full reasoning", "Why it may be wrong",
         "suggests LOW instead", "below 40", "held back until there is more evidence", BANNER,
-        "Removed claims", "Rejected by the reviewer", "quote not found", "same as",
+        "Removed claims", "same as", "Rejected by the reviewer", "quote not found",
         "Seen by the model, but not reported", "Coverage and limits", "cannot tell you", "SHA-256",
     ]  # fmt: skip
     position = 0
@@ -164,20 +163,20 @@ def test_the_researcher_report_answers_what_a_reader_needs():
 
 
 def test_nothing_internal_reaches_the_customer(tmp_path):
-    saved = save(scan_demo(Limits()), tmp_path)
+    saved = save(scan_demo(), tmp_path)
     page = Page(saved.customer.read_text())
     assert BANNER in page.words
     assert "Possible command injection in synthetic-demo-package" in page.words
     assert "No verified fix is available." in page.words
     for internal in (
-        "backup", "exec", "81.5", "riority", "onfidence", "eviewer", "scripted", "atchlist",
+        "backup", "exec", "81.5", "riority", "onfidence", "eviewer", "invented", "atchlist",
         "slow text matching", "readUpload", "emoved", "CONFIDENTIAL",
     ):  # fmt: skip
         assert internal not in page.words, internal
 
 
 def test_only_strong_findings_get_a_customer_file(tmp_path):
-    report = scan_demo(Limits())
+    report = scan_demo()
     weak = report.model_copy(update={"findings": report.watchlist + report.removed})
     saved = save(weak, tmp_path)
     assert saved.customer is None
@@ -188,7 +187,7 @@ def test_only_strong_findings_get_a_customer_file(tmp_path):
 
 
 def test_customers_see_the_same_advice_once_with_the_higher_severity():
-    draft = scan_demo(Limits()).actionable[0].advisory
+    draft = scan_demo().actionable[0].advisory
     worse = draft.model_copy(update={"advisory_id": "DRAFT-2", "provisional_severity": "critical"})
     page = Page(customer_advisory([draft, worse]))
     assert page.tags["article"] == 1
@@ -226,9 +225,8 @@ def test_missing_review_and_partial_coverage_are_stated():
     words = Page(researcher_report(report_with("plain"))).words
     assert "Coverage is partial." in words
     assert "No independent review." in words
-    demo = Page(researcher_report(scan_demo(Limits()))).words
-    assert "Coverage is partial." not in demo
-    assert "No independent review." not in demo
+    assert "Coverage is partial." not in Page(researcher_report(make_report())).words
+    assert "No independent review." not in Page(researcher_report(scan_demo())).words
 
 
 def test_every_skipped_file_is_listed():

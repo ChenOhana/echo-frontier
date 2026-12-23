@@ -35,5 +35,45 @@
     "missing_evidence": [
       "A measurement showing that time grows faster than the input"
     ]
+  },
+  "[SYNTHETIC] Code execution through a saved session in restoreSession": {
+    "data_flow_exists": "yes",
+    "input_attacker_controlled": "uncertain",
+    "effective_controls_exist": "no",
+    "impact_plausible": "yes",
+    "cited_control": null,
+    "verdict": "retain",
+    "rationale": "The decoded text is evaluated. The README expects trusted data, which lowers the severity but stops nothing.",
+    "suggested_severity": "high",
+    "missing_evidence": [
+      "Where the application keeps saved sessions"
+    ]
+  },
+  "[SYNTHETIC] Requests to internal servers through the address in fetchAvatar": {
+    "data_flow_exists": "yes",
+    "input_attacker_controlled": "yes",
+    "effective_controls_exist": "uncertain",
+    "impact_plausible": "uncertain",
+    "cited_control": null,
+    "verdict": "downgrade",
+    "rationale": "The address is checked by allowed(), and the code of that function was not shown.",
+    "suggested_severity": null,
+    "missing_evidence": [
+      "The code of allowed() in lib/hosts.js"
+    ]
+  },
+  "[SYNTHETIC] Prototype pollution through nested settings in mergeSettings": {
+    "error": "[SYNTHETIC] The model did not answer in time."
+  },
+  "[SYNTHETIC] Runtime version shown by status": {
+    "data_flow_exists": "yes",
+    "input_attacker_controlled": "no",
+    "effective_controls_exist": "no",
+    "impact_plausible": "yes",
+    "cited_control": null,
+    "verdict": "retain",
+    "rationale": "The version is shown, but that alone is not a weakness.",
+    "suggested_severity": null,
+    "missing_evidence": []
   }
 }

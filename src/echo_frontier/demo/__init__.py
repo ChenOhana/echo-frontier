@@ -1,6 +1,7 @@
-"""A synthetic package and a scripted model, to show the pipeline without network or key.
+"""A sample report that shows everything a report can contain.
 
-Only the download and the model are replaced. Every other stage is the real one.
+No real scan would show it all at once, so the package, the claims and the reviews are
+invented. The stages in between are the real ones. This is never used for a real scan.
 """
 
 import hashlib
@@ -9,7 +10,9 @@ import re
 import tarfile
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
+from ..errors import ModelUnavailableError
 from ..llm import Completion
 from ..llm.base import T
 from ..models.package import ArtifactKind, DownloadedArtifact, PackageMetadata, PackageRef
@@ -31,7 +34,8 @@ def create_artifact(folder: Path) -> DownloadedArtifact:
         metadata=PackageMetadata(
             resolved_name="synthetic-demo-package",
             resolved_version="1.0.0",
-            summary="Synthetic package for the offline demo. Not a real package.",
+            summary="Synthetic package for the sample report. Not a real package.",
+            withdrawn_reason="[SYNTHETIC] Invented notice: no longer maintained.",
         ),
         kind=ArtifactKind.NPM_TARBALL,
         filename=archive.name,
@@ -44,27 +48,39 @@ def create_artifact(folder: Path) -> DownloadedArtifact:
     )
 
 
-class ScriptedDiscovery:
-    """Plays back answers written by hand, including one with an invented quote."""
+class SampleFinder:
+    """Returns the invented claims of the files in a request, or an invented failure."""
 
-    name = "scripted-mock-discovery"
+    name = "invented-finder"
 
     def complete(self, system: str, user: str, schema: type[T]) -> Completion[T]:
-        answer = json.loads((_HERE / "discovery.json").read_text(encoding="utf-8"))
-        # The script names files. A real model would use the chunk IDs in the prompt.
-        chunk_ids = {json.loads(path): chunk for chunk, path in _CHUNK_HEADER.findall(user)}
-        cited = [e for candidate in answer["candidates"] for e in candidate["evidence"]]
-        for item in cited + answer["dismissed"]:
-            item["chunk_id"] = chunk_ids[item["chunk_id"]]
+        sample = _load("discovery.json")
+        answer: dict[str, list[dict[str, Any]]] = {"candidates": [], "dismissed": []}
+        for chunk_id, quoted_path in _CHUNK_HEADER.findall(user):
+            of_file = _or_fail(sample.get(json.loads(quoted_path), answer))
+            for claim in of_file["candidates"]:
+                for item in claim["evidence"]:
+                    item["chunk_id"] = chunk_id
+            answer["candidates"] += of_file["candidates"]
+            answer["dismissed"] += [i | {"chunk_id": chunk_id} for i in of_file["dismissed"]]
         return Completion(schema.model_validate(answer), self.name)
 
 
-class ScriptedReviewer:
-    """Plays back a review, chosen by the title of the claim in the prompt."""
+class SampleReviewer:
+    """Returns the invented review for the title in a request, or an invented failure."""
 
-    name = "scripted-mock-reviewer"
+    name = "invented-reviewer"
 
     def complete(self, system: str, user: str, schema: type[T]) -> Completion[T]:
-        reviews = json.loads((_HERE / "review.json").read_text(encoding="utf-8"))
-        answer = next(review for title, review in reviews.items() if title in user)
-        return Completion(schema.model_validate(answer), self.name)
+        answer = next(review for title, review in _load("review.json").items() if title in user)
+        return Completion(schema.model_validate(_or_fail(answer)), self.name)
+
+
+def _load(name: str) -> dict[str, Any]:
+    return json.loads((_HERE / name).read_text(encoding="utf-8"))
+
+
+def _or_fail(answer: dict[str, Any]) -> dict[str, Any]:
+    if "error" in answer:
+        raise ModelUnavailableError(answer["error"])
+    return answer

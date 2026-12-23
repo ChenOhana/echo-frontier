@@ -133,17 +133,16 @@ def test_an_earlier_downgrade_is_not_undone_by_a_high_score():
     assert [change.reason for change in result.history] == ["doubt"]
 
 
-def test_only_strong_reviewed_real_claims_need_private_review():
+def test_only_strong_reviewed_claims_need_private_review():
     flag = "POTENTIAL_ZERO_DAY_PRIVATE_REVIEW_REQUIRED"
 
     def status(review, **overrides):
         return prioritize([finding(review, **overrides)])[0].status
 
-    assert status(reviewed(), synthetic=False) == flag
-    assert status(reviewed(), synthetic=True) != flag
-    assert status(None, synthetic=False) != flag
-    assert status(reviewed(suggested_severity="medium"), synthetic=False) != flag
-    assert status(reviewed(data_flow_exists="no"), synthetic=False) == "NEEDS_MORE_EVIDENCE"
+    assert status(reviewed()) == flag
+    assert status(None) != flag
+    assert status(reviewed(suggested_severity="medium")) != flag
+    assert status(reviewed(data_flow_exists="no")) == "NEEDS_MORE_EVIDENCE"
 
 
 @pytest.mark.parametrize(
@@ -152,7 +151,7 @@ def test_only_strong_reviewed_real_claims_need_private_review():
 def test_private_review_needs_strong_confidence(trust, confidence, flagged):
     (result,) = prioritize([
         finding(
-            reviewed(), synthetic=False, flow_trace="partial", input_trust=trust,
+            reviewed(), flow_trace="partial", input_trust=trust,
             mitigation_analysis="insufficient",
         )
     ])  # fmt: skip
