@@ -72,6 +72,35 @@ def test_inspect_describes_the_package(served):
         assert text in result.output
 
 
+def test_inspect_shows_a_short_reading_order_without_a_count(served):
+    served(tgz(*(member(f"package/{n}.js", b"x(%d)\n" % n) for n in range(8))))
+    output = runner.invoke(app, INSPECT).output
+    assert "Reading order, by priority\n" in output
+    assert "7.js:1-1 (no signals)" in output
+
+
+def test_inspect_says_when_the_reading_order_is_cut_off(served):
+    served(tgz(*(member(f"package/{n}.js", b"x(%d)\n" % n) for n in range(9))))
+    output = runner.invoke(app, INSPECT).output
+    assert "Reading order, by priority (first 8 of 9)\n" in output
+    assert "7.js:1-1" in output
+    assert "8.js:1-1" not in output
+
+
+@pytest.mark.parametrize(
+    ("manifest", "reason"),
+    [
+        (b'{"name": "x"}\n', "configuration, always included"),
+        (b'{"scripts": {"postinstall": "node a.js"}}\n', "install script"),
+    ],
+)
+def test_inspect_explains_why_a_manifest_is_listed(served, manifest, reason):
+    served(tgz(member("package/package.json", manifest), member("package/a.js", b"x()\n")))
+    output = runner.invoke(app, INSPECT).output
+    assert f"package.json:1-1 ({reason})" in output
+    assert "a.js:1-1 (no signals)" in output
+
+
 def test_inspect_limits_can_be_changed(served):
     served(tgz(member("package/a.js", b"x()\n"), member("package/b.js", b"y()\n")))
     assert "1 of 2 readable source files" in runner.invoke(app, [*INSPECT, "--max-files", "1"]).output
