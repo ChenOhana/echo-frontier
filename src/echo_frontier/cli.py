@@ -13,11 +13,12 @@ from .models.report import ScanReport
 from .models.source import CoverageStatus
 from .orchestrator import load_source, scan_demo, scan_package
 from .output import heading, print_coverage, print_scan, row
-from .reporting import DEFAULT_FOLDER, save
+from .reporting import DEFAULT_FOLDER, check_folder, save
 from .source_analysis import measure_coverage
 
 EXIT_FAILURE = 1
 EXIT_USAGE = 2
+EXIT_INTERRUPTED = 130
 _SHOWN_CHUNKS = 8
 
 app = typer.Typer(
@@ -43,6 +44,10 @@ OutputOption = Annotated[
 def _fail(message: str, code: int) -> NoReturn:
     typer.secho(f"Error: {message}", fg=typer.colors.RED, err=True)
     raise typer.Exit(code)
+
+
+def _progress(text: str) -> None:
+    typer.echo(f"  {text}", err=True)  # not on stdout, so that redirected results stay clean
 
 
 def _reasons(error: ValidationError) -> str:
@@ -80,13 +85,20 @@ def scan(
     ref = _package_ref(ecosystem, package, version)
     settings = _live_settings()
     limits = Limits(max_files=max_files, max_chunks=max_chunks)
+    try:
+        check_folder(output_dir)
+    except OSError as error:
+        _fail(f"cannot write to {output_dir}: {error.strerror or error}", EXIT_USAGE)
     typer.echo(f"Scanning {ref} with {settings.model}. Large packages take several minutes.\n")
     try:
         llm = create_provider(settings, settings.model)
         reviewer = create_provider(settings, settings.review_model) if settings.review_model else None
-        report = scan_package(ref, limits, llm, reviewer, settings.llm_concurrency)
+        report = scan_package(ref, limits, llm, reviewer, settings.llm_concurrency, tell=_progress)
     except EchoFrontierError as error:
         _fail(str(error), EXIT_FAILURE)
+    except KeyboardInterrupt:
+        _fail("stopped. No further request was sent, and nothing was saved.", EXIT_INTERRUPTED)
+    typer.echo("", err=True)
     _finish(report, output_dir)
 
 
