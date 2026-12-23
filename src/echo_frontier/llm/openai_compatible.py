@@ -7,6 +7,7 @@ from pydantic import SecretStr
 from ..errors import ModelAccessError, ModelError, ModelOutputError, ModelUnavailableError
 from .base import Completion, Sleep, T, parse_answer, real_sleep, with_retries
 
+_RATE_LIMIT_WAIT = 15  # seconds, if the server does not say. Most limits are per minute
 _FORMATS = ("json_schema", "json_object", "none")
 
 
@@ -65,7 +66,7 @@ class OpenAICompatibleProvider:
                 self._format = max(self._format, attempt + 1)
                 continue
             if response.status_code != 200:
-                raise _problem(response.status_code)
+                raise _problem(response)
             return self._read(response, schema)
 
     def _post(self, body: dict[str, Any]) -> httpx.Response:
@@ -90,7 +91,8 @@ class OpenAICompatibleProvider:
         return Completion(parse_answer(text, schema), str(data.get("model") or self._model))
 
 
-def _problem(status: int) -> ModelError:
+def _problem(response: httpx.Response) -> ModelError:
+    status = response.status_code
     if status in (401, 403):
         return ModelAccessError("The model API rejected the key. Check OPENAI_API_KEY.")
     if status == 404:
@@ -98,6 +100,12 @@ def _problem(status: int) -> ModelError:
             "The model API does not know this model or address. "
             "Check OPENAI_MODEL and OPENAI_BASE_URL."
         )
-    if status in (408, 409, 429) or status >= 500:
+    if status == 429:
+        if "insufficient_quota" in response.text:
+            return ModelAccessError("Your model API account has no credit left.")
+        asked = response.headers.get("retry-after", "")
+        wait = float(asked) if asked.isdecimal() else _RATE_LIMIT_WAIT
+        return ModelUnavailableError("The model API is limiting requests (HTTP 429).", wait)
+    if status in (408, 409) or status >= 500:
         return ModelUnavailableError(f"The model API is busy or failing (HTTP {status}).")
     return ModelAccessError(f"The model API refused the request (HTTP {status}).")

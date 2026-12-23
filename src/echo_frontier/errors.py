@@ -62,7 +62,11 @@ class ModelAccessError(ModelError):
 
 
 class ModelUnavailableError(ModelError):
-    """Timeout, overload or server error. Worth another try."""
+    """Timeout, overload or server error. Worth another try, after `wait` seconds if given."""
+
+    def __init__(self, message: str, wait: float = 0) -> None:
+        super().__init__(message)
+        self.wait = wait
 
 
 class ModelOutputError(ModelError):

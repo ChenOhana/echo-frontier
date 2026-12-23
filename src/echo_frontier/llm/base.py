@@ -10,6 +10,8 @@ from ..errors import ModelOutputError, ModelUnavailableError
 T = TypeVar("T", bound=BaseModel)
 Sleep = Callable[[float], None]
 
+_LONGEST_WAIT = 60  # seconds, whatever the server asks for
+
 
 @dataclass(frozen=True)
 class Completion(Generic[T]):
@@ -28,10 +30,10 @@ def with_retries(call: Callable[[], Completion[T]], retries: int, sleep: Sleep) 
     for attempt in range(retries + 1):
         try:
             return call()
-        except (ModelUnavailableError, ModelOutputError):
+        except (ModelUnavailableError, ModelOutputError) as error:
             if attempt == retries:
                 raise
-            sleep(2**attempt)
+            sleep(max(2**attempt, min(getattr(error, "wait", 0), _LONGEST_WAIT)))
     raise AssertionError("unreachable")
 
 
