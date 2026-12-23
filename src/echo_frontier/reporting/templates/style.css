@@ -20,8 +20,8 @@ code,pre,.place,.files,.hash{font-family:var(--mono);font-size:12.5px}code{backg
 .cover{position:relative;overflow:hidden;margin:0 calc(-1*var(--side));padding:20px var(--side) 18px;border-radius:14px 14px 0 0;background:linear-gradient(100deg,#dce8fc,#e7e3f8 48%,#fbe5dc)}
 .cover>*{position:relative}.cover>.echo{position:absolute;right:0;top:0;width:260px;fill:none;stroke:#fff;stroke-width:2}
 .secret{color:var(--red);font-size:13px;font-weight:500;margin-bottom:12px}
-.kind{color:var(--soft);font-size:13px}.kind+h1,.kind+h2{margin-top:0}.cover h2{font-size:28px}.cover mark{background:none;color:var(--green);padding:0;margin:0}h1{font-weight:400}h1 mark{font-weight:600}
-.cover .lead{margin-top:4px}.cover .lead mark{font-weight:600}.demo{margin-top:4px;font-size:13px;font-weight:500}
+.kind{color:var(--soft);font-size:13px}.kind+h1,.kind+h2{margin-top:0}.cover h2{font-size:28px}.cover mark{background:none;color:#12857a;padding:0;margin:0}h1{font-weight:400}h1 mark{font-weight:600}
+.cover .lead{margin-top:4px}.cover .lead mark{font-weight:600;color:var(--green)}.demo{margin-top:4px;font-size:13px;font-weight:500}
 .card{display:flex;flex-wrap:wrap;gap:8px 36px;margin-top:14px;font-size:13px}.card dt{color:var(--soft)}.card dd{font-weight:500}.card .wide{flex-basis:100%}
 
 section{margin-top:36px}.cover+section{margin-top:26px}section>h2{margin-bottom:10px}section>h3{margin:20px 0 6px}
