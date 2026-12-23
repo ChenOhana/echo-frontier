@@ -161,7 +161,7 @@ and this prototype has none.
 28. **Reports are HTML, not Markdown.** A ranked list with severity, scores and evidence is easier to judge at a
     glance. HTML can also carry an attack, so there are two barriers. Jinja2 escapes every value, and a
     content policy in the page forbids scripts and network access. Only bold, inline code and simple lists
-    in model text keep their meaning.
+    in model text keep their meaning. The fonts are part of the page, so nothing has to be loaded.
 29. **The terminal and the report share their wording** (`wording.py`), and both read one `ScanReport`. The
     result is printed before it is saved, so a full disk does not lose a paid scan.
 
