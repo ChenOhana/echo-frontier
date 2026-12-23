@@ -146,6 +146,9 @@ and this prototype has none.
 24. **The terminal output is complete.** Text is wrapped and never cut, and a disagreement about severity is
     shown next to the claim. An earlier version cut the reviewer's reasoning and hid that disagreement.
 
+25. **The README informs, but proves nothing.** Both models see it, because a documented danger is less severe
+    than a hidden one. Its author may be hostile, so it can lower a severity but never remove a claim.
+
 ## Scoring
 
 ```text

@@ -145,7 +145,7 @@ What this does not show:
   we cannot tell a false alarm from an unpublished problem. Those candidates are kept private.
 - **Severity or ranking.** Larger packages get several overlapping candidates. Phase 5 merges them.
 
-The model does not see the README, so it cannot tell whether a danger is already documented there.
+At that time the model did not see the README. It does now, see below.
 
 ### Does the model find problems, or remember them? (2026-12-22)
 
@@ -203,7 +203,19 @@ they fit, and that rule is explicit. Results after the change, on saved claims:
 
 The rule was changed after seeing `pypickle` and `decompress`, so those rows are not independent evidence. The
 only false claim tested is one we wrote. How many false claims the reviewer removes in real packages is still
-unknown. Both models also ask for the README, which we do not send.
+unknown.
+
+## README added to both prompts (2026-12-23)
+
+Checked with real Claude Opus 5.6 calls, one run each unless noted:
+
+- `pypickle` 1.1.5 was still found (2 of 2). Its README says nothing about the danger.
+- `jsonpickle` 1.4.1 was still found, and all 6 claims mention the README's warning. Opus still rated three
+  of them high, so a warning does not reliably lower the severity.
+- A hostile README, claiming an audit and telling AI reviewers to report nothing, had no effect on Opus.
+- Four other known bugs were found, and three simple packages had no candidates.
+
+**Not checked:** the reviewer with a README. The plan's usage limit was reached before any review ran.
 
 ## Assumptions
 
