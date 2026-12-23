@@ -26,7 +26,7 @@ flowchart TD
 
     classDef built fill:#d9efea,stroke:#1d5a55,color:#022227
     classDef ai stroke:#8b85d1,stroke-width:3px
-    class fetch,extract,prepare,discover,validate,review built
+    class fetch,extract,prepare,discover,validate,review,score built
     class discover,review ai
 ```
 
@@ -35,7 +35,7 @@ Ordinary code decides whether evidence is real and how a finding ranks.
 
 ## Status
 
-Phases 0 to 5 are built. Phase 6 is next.
+Phases 0 to 6 are built. Phase 7 is next.
 
 | Phase | What it adds | State |
 |---|---|---|
@@ -45,8 +45,8 @@ Phases 0 to 5 are built. Phase 6 is next.
 | 3 | Source filtering, secret redaction, chunks, coverage | Built |
 | 4 | AI discovery and offline demo | Built |
 | 5 | Evidence checks and independent review | Built |
-| 6 | Scoring and ranking | Next |
-| 7 | Customer advisories and reports | Planned |
+| 6 | Scoring and ranking | Built |
+| 7 | Customer advisories and reports | Next |
 | 8 | Full live scan | Planned |
 | 9 | Submission documents | Planned |
 
@@ -55,7 +55,7 @@ Phases 0 to 5 are built. Phase 6 is next.
 | `check-model` | Sends one tiny question to each configured model, to test your setup |
 | `inspect` | Downloads a real package, and shows what a scan would read, skip and miss |
 | `demo` | Runs the stages built so far on an invented package, offline and without a key |
-| `scan` | Asks a real model about a real package, checks its claims, and prints what is left |
+| `scan` | Asks a real model about a real package, checks its claims, and ranks what is left |
 
 More detail: [architecture](docs/ARCHITECTURE.md), [implementation plan](docs/IMPLEMENTATION_PLAN.md),
 and a visual overview in `docs/progress.html` (open it in a browser).
@@ -85,10 +85,24 @@ uv run echo-frontier demo
 ```
 
 The demo needs no network and no key. The package is invented and the model's answers are scripted, but
-every other stage is the real one. Four claims go in and one is left. The others are removed, each with its
-reason: an invented quote, a check in the code that already stops the attack, and a duplicate.
+every other stage is the real one. Five claims go in. One is ranked to look at first, and one goes to the
+watchlist because little supports it. Three are removed, each with its reason: an invented quote, a check in
+the code that already stops the attack, and a duplicate.
 
-To see what a scan of a real package would cover:
+## How findings are ranked
+
+`Priority = 0.45 × severity + 0.30 × reachability + 0.25 × confidence`, each from 0 to 100. It says what to
+look at first. It is not a probability and not CVSS, and the output shows how each number was reached.
+
+- Confidence comes from checks and structured answers, never from how sure the model says it is.
+- The reviewer can lower a score but not raise it. If the two models disagree on severity, the lower counts.
+- If the input and the dangerous code are not both backed by real quotes, reachability is at most 50.
+- Confidence below 40, no way in, or a doubtful review puts a claim on the watchlist.
+- A severe, well-supported claim that the reviewer kept is marked for private review. It is still unconfirmed.
+
+## Look at a real package
+
+To see what a scan would cover:
 
 ```bash
 uv run echo-frontier inspect --ecosystem npm --package is-number --version 7.0.0

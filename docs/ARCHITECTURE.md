@@ -156,7 +156,23 @@ Confidence = 0.30 evidence + 0.30 source-to-sink + 0.20 trust boundary + 0.20 mi
 Priority   = 0.45 severity + 0.30 reachability  + 0.25 confidence
 ```
 
-An investigation-order heuristic. It is not a probability and not CVSS.
+An investigation-order heuristic. It is not a probability and not CVSS. No model picks a number: ordinary code
+looks each one up in a table (`prioritization/scoring.py`).
+
+| Part | Comes from | Lowered when |
+|---|---|---|
+| Severity | The lower of the two models' opinions | The reviewer suggests less |
+| Reachability | The claimed level: 100, 75, 50, 25 or 0 | Source and sink are not both verified, or the reviewer doubts the path, the attacker's control or the lack of protection |
+| Evidence | Share of quotes that match the file | Source and sink are not both verified |
+| Source to sink | Complete 100, partial 60, asserted 20 | Same, or the reviewer doubts the path |
+| Trust boundary | Shown 100, assumed 60, unknown 30, local 20 | The reviewer doubts the attacker's control |
+| Mitigation analysis | None found 100, insufficient 70, not analysed 20, effective 0 | The reviewer finds a protection |
+
+Without a review, the last three are at most 70. Findings go to the watchlist when confidence is below 40,
+reachability is 0, severity is informational, or an earlier stage doubted them. High or critical findings
+with confidence of at least 70 that the reviewer kept are marked for private review.
+
+The tables and caps are judgement calls. They have not been calibrated against human rankings.
 
 The formula alone does not stop weak criticals from winning:
 

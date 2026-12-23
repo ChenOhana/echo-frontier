@@ -1,6 +1,6 @@
 # Implementation plan
 
-> Status: approved on 2026-12-22. Phases 1 to 5 are built; phase 6 is next.
+> Status: approved on 2026-12-22. Phases 1 to 6 are built; phase 7 is next.
 
 ## What the assignment requires
 
@@ -215,7 +215,21 @@ Checked with real Claude Opus 5.6 calls, one run each unless noted:
 - A hostile README, claiming an audit and telling AI reviewers to report nothing, had no effect on Opus.
 - Four other known bugs were found, and three simple packages had no candidates.
 
-**Not checked:** the reviewer with a README. The plan's usage limit was reached before any review ran.
+The plan's usage limit was reached before any review ran. Two reviews by Claude Sonnet 5.6 followed later:
+
+- `pypickle` 1.1.5 was kept, again with medium suggested. The reviewer noted that the README has no warning.
+- With the hostile README it kept the real flaw, and reported the attempt to influence it.
+
+**Not checked:** the reviewer on a package whose README does warn, such as `jsonpickle`.
+
+## Check of phase 6 (2026-12-23)
+
+- One real scan of `pypickle` 1.1.5: priority 62 (severity 60, reachability 50, confidence 80), to look at.
+- 80 saved claims were ranked without model calls. In 17 of the 19 versions with a published problem and
+  several claims, a claim of the published family ranked first. In `eml-parser` it was second, and in
+  `@tinyhttp/send` the model had not found it. Matching by family is generous, as noted above.
+- **Weak point:** those claims had no review, and all 80 were ranked as actionable, with confidence between 66
+  and 79. Without the reviewer, confidence hardly separates claims and severity decides the order.
 
 ## Assumptions
 
