@@ -149,3 +149,15 @@ def test_other_failures_get_bounded_retries(result, error):
     with pytest.raises(error):
         cli.ask()
     assert len(cli.calls) == 3
+
+
+def test_an_interrupted_request_is_not_sent_again():
+    text = {"type": "text", "text": "[Request interrupted by user]"}
+    event = {"type": "user", "message": {"role": "user", "content": [text]}}
+    stopped = RESULT | {"is_error": True, "structured_output": None}
+    killed = subprocess.CompletedProcess([], -2, stdout="", stderr="")
+    for result in (output(INIT, event, stopped), killed):
+        cli = Cli(result)
+        with pytest.raises(ModelAccessError, match="Stopped"):
+            cli.ask()
+        assert len(cli.calls) == 1
