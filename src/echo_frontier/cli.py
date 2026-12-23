@@ -125,7 +125,7 @@ def _show(result: ScanResult) -> None:
     print_scan(result)
     if result.coverage.status is CoverageStatus.INCONCLUSIVE:
         _fail("no code was analysed, so this scan says nothing about the package", EXIT_FAILURE)
-    typer.echo("\nCONFIDENTIAL: do not publish or forward. Findings are not ranked yet, and nothing was saved.")
+    typer.echo("\nCONFIDENTIAL: do not publish or forward. Nothing was saved.")
 
 
 @app.command()

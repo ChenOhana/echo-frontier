@@ -54,6 +54,6 @@ def test_untrusted_text_cannot_control_the_terminal(capsys):
 def test_result_comes_first_and_every_removal_has_a_reason(capsys):
     print_scan(scan_demo(Limits()))
     output = capsys.readouterr().out
-    assert "1 kept, 0 need more evidence, 3 removed. None is confirmed." in output.split("──")[0]
+    assert "1 to look at, 1 on the watchlist, 3 removed. None is confirmed." in output.split("──")[0]
     for reason in ("Invalid evidence: The sink", "Rejected by the reviewer: The path", "Duplicate: same as “"):
         assert reason in output

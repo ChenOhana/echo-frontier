@@ -1,10 +1,10 @@
 {
   "dismissed": [
     {
-      "chunk_id": "lib/template.js",
-      "line": 3,
-      "operation": "[SYNTHETIC] Regular expression on caller input",
-      "reason": "The pattern has no nested repetition, so it runs in linear time."
+      "chunk_id": "index.js",
+      "line": 2,
+      "operation": "[SYNTHETIC] Loading modules with require",
+      "reason": "The module names are fixed strings."
     }
   ],
   "candidates": [
@@ -171,6 +171,39 @@
           "cited_end": 7,
           "quote": "exec(`tar -czf ${target} projects/${name}`, callback);",
           "explanation": "The name becomes part of a shell command."
+        }
+      ]
+    },
+    {
+      "title": "[SYNTHETIC] Slow template rendering with very long input in render",
+      "family": "regex_denial_of_service",
+      "severity": "medium",
+      "severity_rationale": "A slow request could delay others.",
+      "reachability": "plausible_unknown_context",
+      "attacker_input": "Possibly the template argument of render",
+      "sensitive_operation": "String replacement with a regular expression",
+      "security_boundary": "Application input to CPU time",
+      "impact": "Slower responses",
+      "reasoning": "Very long templates might take a long time to process.",
+      "preconditions": [
+        "An attacker can choose the template"
+      ],
+      "mitigations_considered": [],
+      "false_positive_considerations": [
+        "The pattern probably runs in linear time"
+      ],
+      "flow_trace": "asserted",
+      "input_trust": "unknown",
+      "mitigation_analysis": "not_analysed",
+      "model_reported_confidence": 90,
+      "evidence": [
+        {
+          "role": "sink",
+          "chunk_id": "lib/template.js",
+          "cited_start": 3,
+          "cited_end": 3,
+          "quote": "return template.replace(/\\{(\\w+)\\}/g, (match, key) =>",
+          "explanation": "The replacement runs over the whole template."
         }
       ]
     }

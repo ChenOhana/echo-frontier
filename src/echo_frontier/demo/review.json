@@ -22,5 +22,18 @@
     "rationale": "The path is resolved first, and the check includes the separator, so a path outside the folder is refused.",
     "suggested_severity": null,
     "missing_evidence": []
+  },
+  "[SYNTHETIC] Slow template rendering with very long input in render": {
+    "data_flow_exists": "uncertain",
+    "input_attacker_controlled": "uncertain",
+    "effective_controls_exist": "uncertain",
+    "impact_plausible": "uncertain",
+    "cited_control": null,
+    "verdict": "retain",
+    "rationale": "The code does not disprove the claim, but nothing measured supports it.",
+    "suggested_severity": "low",
+    "missing_evidence": [
+      "A measurement showing that time grows faster than the input"
+    ]
   }
 }

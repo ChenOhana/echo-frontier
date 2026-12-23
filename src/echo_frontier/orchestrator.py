@@ -13,9 +13,10 @@ from .extraction import build_inventory, extract
 from .fetch import adapter_for
 from .fetch.http import RegistryClient
 from .llm import LLMProvider
-from .models.finding import DiscoveryResult
+from .models.finding import DiscoveryResult, Finding
 from .models.package import DownloadedArtifact, PackageRef
 from .models.source import ExtractedPackage, PreparedSource, ScanCoverage, SourceInventory
+from .prioritization import prioritize
 from .review import ReviewResult, review
 from .source_analysis import measure_coverage, prepare
 from .validation import merge_duplicates, validate
@@ -27,6 +28,7 @@ class ScanResult:
     coverage: ScanCoverage
     discovery: DiscoveryResult
     reviewed: ReviewResult
+    findings: tuple[Finding, ...]  # ranked, with the removed ones last
 
 
 @contextmanager
@@ -101,4 +103,5 @@ def _analyse(
             findings, inventory, reviewer, max_reviews=limits.max_reviews, concurrency=concurrency
         )
     coverage = measure_coverage(source, discovery.analyzed_chunks)
-    return ScanResult(artifact, coverage, discovery, reviewed)
+    ranked = tuple(prioritize(reviewed.findings))
+    return ScanResult(artifact, coverage, discovery, reviewed, ranked)

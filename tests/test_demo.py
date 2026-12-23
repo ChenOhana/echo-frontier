@@ -35,12 +35,13 @@ def test_everything_in_the_demo_is_labelled_synthetic(result):
 
 
 def test_each_false_claim_is_removed_for_the_right_reason(result):
-    outcome = {f.candidate.candidate_id: str(f.status) for f in result.reviewed.findings}
+    outcome = {f.candidate.candidate_id: str(f.status) for f in result.findings}
     assert outcome == {
         "cand-001": "AI_CANDIDATE_UNVERIFIED",
         "cand-002": "REJECTED_BY_REVIEW",
         "cand-003": "REJECTED_INVALID_EVIDENCE",
         "cand-004": "MERGED_DUPLICATE",
+        "cand-005": "NEEDS_MORE_EVIDENCE",
     }
 
 

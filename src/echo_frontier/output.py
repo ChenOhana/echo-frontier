@@ -6,6 +6,7 @@ from collections import Counter
 
 import typer
 
+from .models.assessment import Queue
 from .models.finding import EvidenceRole, EvidenceStatus, Finding, FindingStatus, ReviewVerdict
 from .models.source import CoverageStatus, ScanCoverage
 from .orchestrator import ScanResult
@@ -69,22 +70,28 @@ def print_coverage(coverage: ScanCoverage) -> None:
 def print_scan(result: ScanResult) -> None:
     """Show the result first, then every finding in full, then what was removed or left out."""
     discovery, reviewed = result.discovery, result.reviewed
-    findings = reviewed.findings
-    weak = [f for f in findings if f.status is FindingStatus.NEEDS_MORE_EVIDENCE]
+    findings = result.findings
     removed = [f for f in findings if f.status.is_removed]
-    kept = [f for f in findings if f not in weak and f not in removed]
+    queues = {
+        queue: [f for f in findings if f.prioritization and f.prioritization.queue is queue]
+        for queue in Queue
+    }
+    actionable, watchlist = queues[Queue.ACTIONABLE], queues[Queue.WATCHLIST]
 
     row("Package", str(result.artifact.ref))
     row("Discovery", ", ".join(discovery.models) or "no model answered")
     row("Review", ", ".join(reviewed.models) or "none, so no claim was challenged")
     if result.coverage.status is not CoverageStatus.INCONCLUSIVE:
-        row("Result", f"{len(kept)} kept, {len(weak)} need more evidence, {len(removed)} removed. "
+        row("Result", f"{len(actionable)} to look at, {len(watchlist)} on the watchlist, {len(removed)} removed. "
                       "None is confirmed.")  # fmt: skip
         if not findings:
             row("", "No candidates were reported. That does not mean the package is safe.")
 
     number = 0
-    for title, group in (("KEPT, UNVERIFIED", kept), ("NEEDS MORE EVIDENCE", weak)):
+    for title, group in (
+        ("LOOK AT FIRST, UNVERIFIED", actionable),
+        ("WATCHLIST, NEEDS MORE EVIDENCE", watchlist),
+    ):
         if group:
             _rule(f"{title} ({len(group)})")
         for finding in group:
@@ -119,8 +126,12 @@ def _print_finding(number: int, finding: Finding) -> None:
     typer.echo(f"   {severity}  {claim.family.replace('_', ' ')}  ({claim.candidate_id})")
     if review and review.suggested_severity and review.suggested_severity is not claim.severity:
         _text(f"The reviewer suggests {review.suggested_severity.upper()} instead.")
+    if score := finding.prioritization:
+        _text(f"Priority {score.priority:g} of 100")
     for change in finding.history:
-        _text(f"Downgraded in {change.stage}: {_reason(finding, ())}")
+        flagged = change.status is FindingStatus.POTENTIAL_ZERO_DAY_PRIVATE_REVIEW_REQUIRED
+        label = "PRIVATE REVIEW REQUIRED" if flagged else f"On the watchlist after {change.stage}"
+        _text(f"{label}: {change.reason}")
 
     _section("What could happen", claim.impact)
     _section("What an attacker controls", claim.attacker_input)
@@ -151,6 +162,14 @@ def _print_finding(number: int, finding: Finding) -> None:
         _bullets("Still to check", review.missing_evidence)
     else:
         _section("Reviewer", "Not reviewed.")
+    if score := finding.prioritization:
+        _subheading(f"Why priority {score.priority:g}")
+        _text(f"{score.rationale} = {score.priority:g}", 5)
+        _wrap(f"Severity {score.severity.score:g}: {score.severity.rationale}", "     - ", "       ")
+        _wrap(f"Reachability {score.reachability.score:g}: {score.reachability.rationale}", "     - ", "       ")
+        _wrap(f"Confidence {score.confidence.score:g}:", "     - ", "       ")
+        for line in score.confidence.rationale.split("\n"):
+            _wrap(line, "         ", "           ")
     _bullets("Checks the first model considered", claim.mitigations_considered)
     _bullets("Why it may be wrong", claim.false_positive_considerations)
 
