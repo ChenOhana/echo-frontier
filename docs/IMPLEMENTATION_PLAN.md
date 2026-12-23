@@ -1,6 +1,6 @@
 # Implementation plan
 
-> Status: approved on 2026-12-22. Phases 1 to 7 are built; phase 8 is next.
+> Status: approved on 2026-12-22. Phases 1 to 8 are built; phase 9 is next.
 
 ## What the assignment requires
 
@@ -253,6 +253,36 @@ These replaced the Markdown report described above. No model calls were made.
 - Hostile text (scripts, event handlers, closing tags, template code, invisible characters) in every free field
   added no active content to either page.
 - 19 deliberate faults in the escaping, the content policy, the customer file and the warnings: all caught.
+
+## Check of phase 8 (2026-12-23)
+
+Full scans with Claude Opus 5.6 and Claude Sonnet 5.6 as reviewer. "Published" counts advisories for that version
+that a finding describes, compared by hand by Claude. The advisories are public, so the models may remember them.
+
+| Package | Lines read | Time | Look at first / watchlist / removed | Published problems found |
+|---|---|---|---|---|
+| `is-number` 7.0.0 | 100% | 3 s | 0 / 0 / 0 | none exist |
+| `idna` 3.10 | 100% | 47 s | 1 / 0 / 0 | 1 of 1 |
+| `jsonpickle` 1.4.1 | 100% | 95 s | 4 / 4 / 0 | 1 of 1 |
+| `lodash` 4.17.20 | 58% | 147 s | 4 / 6 / 2 | 4 of 4, one of them only on the watchlist |
+| `axios` 1.6.0 | 100% | 161 s | 9 / 4 / 1 | 4 of 31, one of them only on the watchlist |
+| `Django` 5.0 | 15% | 149 s | 7 / 3 / 0 | 4 of 35, one of them only on the watchlist |
+
+Findings that match no published advisory are kept private.
+
+| Real scans showed | Change |
+|---|---|
+| Three different denial-of-service problems in `Django` shared one customer draft that said nothing useful | A general denial-of-service family |
+| `axios` publishes five copies of its code, and one problem was reported five times | Copies are recognised when one quote contains the other. On 331 saved claims this merged 26 instead of 18, and all new merges were right |
+| Ctrl-C made the tool send the stopped requests again | It now stops within a second |
+| Minutes passed without a sign of life | Progress lines |
+
+Failures tried for real: a wrong model name, a timeout that is too short, and Ctrl-C. A used-up limit, a failed request
+and an API rate limit were simulated in tests. Of 15 deliberate faults in the failure handling, the tests first
+missed 2. They now catch all.
+
+**Still weak:** some copies are not merged, because the model cites different input lines. The reviewer kept one
+`axios` problem in two copies and doubted it in three others.
 
 ## Assumptions
 
