@@ -128,7 +128,7 @@ def _analyse(
         ),
         artifact=artifact,
         coverage=measure_coverage(source, discovery.analyzed_chunks),
-        findings=tuple(_with_advisory(finding) for finding in prioritize(reviewed.findings)),
+        findings=tuple(_with_advisory(finding, artifact.sha256) for finding in prioritize(reviewed.findings)),
         dismissed=discovery.dismissed,
     )
 
@@ -137,7 +137,7 @@ def _count(tell: Tell, stage: str) -> OnAnswer:
     return lambda done, total: tell(f"{stage}: {done} of {total} requests done")
 
 
-def _with_advisory(finding: Finding) -> Finding:
+def _with_advisory(finding: Finding, archive_sha256: str) -> Finding:
     if finding.status.is_removed:
         return finding
-    return finding.model_copy(update={"advisory": draft_advisory(finding)})
+    return finding.model_copy(update={"advisory": draft_advisory(finding, archive_sha256)})

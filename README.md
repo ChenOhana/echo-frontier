@@ -151,8 +151,8 @@ menu. If no finding is strong enough to look at first, no customer file is creat
 
 **The researcher report is confidential.** It can describe unpublished vulnerabilities.
 
-Each open finding also gets a **draft customer advisory**. It says which package version may be affected, the
-kind of problem, the possible impact, who is affected and what to do now. It leaves out file names, code and
+Each open finding also gets a **draft customer advisory**. It says which package version may be affected, with
+the SHA-256 of the examined archive, the kind of problem, the possible impact, who is affected and what to do now. It leaves out file names, code and
 how an attack works. Fixed wording for each vulnerability family is used, and no text from a model, so
 nothing can leak by accident. Drafts for watchlist findings stay in the researcher report. Every draft says `DRAFT — UNVERIFIED — NOT FOR DISTRIBUTION`.
 

@@ -14,7 +14,8 @@ h3{font-size:17px;font-weight:600;line-height:1.4}h4{font-size:15px;font-weight:
 b,strong{font-weight:600}.soft{color:var(--soft)}
 p+p,p+ul,ul+p,p+ol,p+details{margin-top:8px}ul{padding-left:18px}li+li{margin-top:4px}
 a{color:var(--green);text-underline-offset:3px}a:focus-visible,summary:focus-visible{outline:2px solid var(--green);outline-offset:3px}
-code,pre,.place,.files{font-family:var(--mono);font-size:13px}code{background:var(--well);padding:1px 4px}
+.hash+p{margin-top:4px}
+code,pre,.place,.files,.hash{font-family:var(--mono);font-size:13px}code{background:var(--well);padding:1px 4px}
 
 section{margin-top:48px}section>h2{padding-bottom:10px;border-bottom:1px solid var(--ink);margin-bottom:16px}
 section>h3{margin:28px 0 8px}
@@ -58,7 +59,7 @@ th,td{padding-right:12px}th:nth-child(4):not([colspan]),td:nth-child(4){display:
 @page{size:A4;margin:18mm 18mm 20mm;@bottom-right{content:counter(page) " / " counter(pages);font:9pt sans-serif;color:#52666a}}
 @page researcher{@bottom-left{content:"CONFIDENTIAL";font:9pt sans-serif;color:#97331c}}
 .researcher{page:researcher}
-body{background:none;font-size:10pt}.sheet{max-width:none;margin:0;padding:0;border:0}.lead{font-size:11.5pt}code,pre,.place,.files{font-size:8.5pt}
+body{background:none;font-size:10pt}.sheet{max-width:none;margin:0;padding:0;border:0}.lead{font-size:11.5pt}code,pre,.place,.files,.hash{font-size:8.5pt}
 section{margin-top:30px}h2,h3,h4,dt,.facts,.trace li>p{break-after:avoid}pre,tr,.alert{break-inside:avoid}
 a{color:inherit;text-decoration:none}
 details::details-content{content-visibility:visible;height:auto}summary{list-style:none;color:var(--ink)}

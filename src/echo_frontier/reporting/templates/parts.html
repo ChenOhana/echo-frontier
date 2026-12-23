@@ -11,6 +11,7 @@
 <p class="lead">{{ draft.summary }}</p>
 <dl class="rows">
 <div><dt>Package</dt><dd>{{ draft.package }}, version {{ draft.affected_version }}</dd></div>
+<div><dt>SHA-256</dt><dd><span class="hash">{{ draft.archive_sha256 }}</span><p class="soft">Of the archive that was examined. Other files of this version have another hash, and may be affected too.</p></dd></div>
 <div><dt>Provisional severity</dt><dd>{{ severity(draft.provisional_severity) }}</dd></div>
 <div><dt>Are you affected?</dt><dd>{{ draft.when_affected }}</dd></div>
 <div><dt>Possible impact</dt><dd>{{ draft.potential_impact }}</dd></div>

@@ -1,5 +1,7 @@
 from typing import Literal
 
+from pydantic import Field
+
 from .assessment import Severity
 from .base import FrozenModel
 
@@ -24,6 +26,7 @@ class CustomerAdvisory(FrozenModel):
     advisory_id: str
     package: str
     affected_version: str
+    archive_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     title: str
     provisional_severity: Severity
     summary: str

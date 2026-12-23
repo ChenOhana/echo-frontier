@@ -7,6 +7,7 @@ FIELDS = dict(
     advisory_id="EF-1",
     package="synthetic-pkg",
     affected_version="1.0.0",
+    archive_sha256="a" * 64,
     title="Synthetic",
     provisional_severity="high",
     summary="Synthetic",

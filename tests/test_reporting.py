@@ -57,7 +57,7 @@ def report_with(text, *, synthetic=True):
     )  # fmt: skip
     (finding,) = validate([claim], make_inventory({"a.js": quote + "\n\n"}))
     (finding,) = prioritize([finding.model_copy(update={"review": review})])
-    finding = finding.model_copy(update={"advisory": draft_advisory(finding)})
+    finding = finding.model_copy(update={"advisory": draft_advisory(finding, "a" * 64)})
     report = make_report(finding)
     metadata = report.artifact.metadata.model_copy(update={"withdrawn_reason": text})
     skipped = (SkippedFile(path=text, reason="binary", detail=text),)
@@ -180,6 +180,7 @@ def test_nothing_internal_reaches_the_customer(tmp_path):
     assert BANNER in page.words
     assert "Possible command injection in synthetic-demo-package" in page.words
     assert "No verified fix is available." in page.words
+    assert f"SHA-256 {scan_demo().artifact.sha256}" in page.words
     for internal in (
         "backup", "exec", "81.5", "riority", "onfidence", "eviewer", "invented", "atchlist",
         "slow text matching", "readUpload", "emoved", "CONFIDENTIAL",
