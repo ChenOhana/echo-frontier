@@ -191,7 +191,8 @@ def _review_caps(*answers: tuple[ReviewAnswer, ReviewAnswer, int, int, str]) -> 
     caps = []
     for answer, bad, if_uncertain, if_bad, subject in answers:
         if answer is ReviewAnswer.UNCERTAIN:
-            caps.append((if_uncertain, f"the reviewer is not sure about {subject}"))
+            about = "" if subject.startswith("that ") else "about "
+            caps.append((if_uncertain, f"the reviewer is not sure {about}{subject}"))
         elif answer is bad:
             caps.append((if_bad, f"the reviewer disputes {subject}"))
     return caps
