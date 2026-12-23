@@ -10,7 +10,7 @@ from .errors import ConfigError, EchoFrontierError
 from .llm import create_provider
 from .models.package import Ecosystem, PackageRef
 from .models.report import ScanReport
-from .models.source import CoverageStatus
+from .models.source import CoverageStatus, Language, SourceChunk
 from .orchestrator import load_source, scan_demo, scan_package
 from .output import heading, print_coverage, print_scan, row
 from .reporting import DEFAULT_FOLDER, check_folder, save
@@ -132,11 +132,20 @@ def inspect(
     print_coverage(coverage)
 
     if source.chunks:
-        heading("Read first")
+        total = len(source.chunks)
+        cut = f" (first {_SHOWN_CHUNKS} of {total})" if total > _SHOWN_CHUNKS else ""
+        heading(f"Reading order, by priority{cut}")
         for chunk in source.chunks[:_SHOWN_CHUNKS]:
-            signals = ", ".join(chunk.signals[:4]).replace("_", " ") or "no signals"
-            row("", f"{chunk.path}:{chunk.start_line}-{chunk.end_line} ({signals})")
+            row("", f"{chunk.path}:{chunk.start_line}-{chunk.end_line} ({_why_read(chunk)})")
     typer.echo("\nNo package code was run, no model was called, and nothing was kept on disk.")
+
+
+def _why_read(chunk: SourceChunk) -> str:
+    if chunk.signals:
+        return ", ".join(chunk.signals[:4]).replace("_", " ")
+    # Without this, a manifest at the top of the list looks like a sorting mistake.
+    is_manifest = chunk.language is Language.MANIFEST
+    return "configuration, always included" if is_manifest else "no signals"
 
 
 def _finish(report: ScanReport, folder: Path) -> None:
