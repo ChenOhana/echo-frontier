@@ -17,7 +17,7 @@ def make_metadata(**overrides):
         mode="offline_synthetic",
         started_at=now,
         finished_at=now,
-        discovery_models=("mock-discovery",),
+        discovery_models=("another-model",),
     )
     return ScanMetadata(**(values | overrides))
 
