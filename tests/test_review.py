@@ -41,6 +41,10 @@ def finding(identifier="c1", quote=SINK, files=OPEN, **overrides):
     return validate([candidate], files)[0]
 
 
+def finding_in(files, line, quote):
+    return validate([make_candidate(evidence=[cite("sink", "a.js", line, quote)])], files)[0]
+
+
 def run(model, *findings, files=OPEN, max_reviews=10):
     return review(findings or [finding(files=files)], files, model, max_reviews=max_reviews)
 
@@ -151,14 +155,48 @@ def test_the_reviewer_sees_the_file_but_not_the_first_models_opinion():
 def test_a_large_file_is_reduced_to_imports_and_nearby_code():
     lines = ["const { exec } = require('child_process');", *(f"line{n}();" for n in range(2, 201))]
     lines[99] = SINK
-    files = make_inventory({"a.js": "\n".join([*lines, "x" * 50_000]) + "\n"})
+    files = make_inventory({"a.js": "\n".join([*lines, "x" * 150_000]) + "\n"})
     (claim,) = validate([make_candidate(evidence=[cite("sink", "a.js", 100, SINK)])], files)
     prompt = build_prompt(claim, files)
     assert "\n1| const { exec } = require('child_process');" in prompt
     assert "\n60| line60();" in prompt
     assert "\n59| " not in prompt
     assert "[lines left out]" in prompt
-    assert len(prompt) < 45_000
+    assert len(prompt) < 10_000
+
+
+def test_the_reviewer_also_sees_other_files_starting_with_the_imported_ones():
+    caller = "const { list } = require('./b-list');\nexec(list(name));\n"
+    files = {"a.js": caller, "tiny.js": "1;\n", "b-list.js": "exports.list = check;\n", "z.js": "y" * 119_000}
+    inventory = make_inventory(files | {"huge.js": "x" * 121_000})
+    prompt = build_prompt(finding_in(inventory, 2, "exec(list(name));"), inventory)
+    places = [prompt.find(f'=== FILE "{path}" ===') for path in ("a.js", "b-list.js", "tiny.js", "z.js")]
+    assert -1 not in places
+    assert places == sorted(places)
+    assert "huge.js" not in prompt
+    assert "[1 more files of the package are not shown]" in prompt
+
+
+def test_every_cited_line_is_shown_even_if_the_files_do_not_fit():
+    files = {path: "\n".join([*("f();" * 5 for _ in range(4000)), SINK]) for path in ("a.js", "b.js")}
+    inventory = make_inventory(files)
+    evidence = [cite("source", "a.js", 4001, SINK), cite("sink", "b.js", 4001, SINK)]
+    (claim,) = validate([make_candidate(evidence=evidence)], inventory)
+    prompt = build_prompt(claim, inventory)
+    assert prompt.count(f"4001| {SINK}") == 2
+    assert len(prompt) < 125_000
+
+
+def test_a_check_in_another_shown_file_can_support_a_rejection():
+    inventory = make_inventory({"a.js": f"{SINK}\n", "b.js": f"{CHECK}\n", "c.js": "hidden();" * 14_000})
+    claim = finding_in(inventory, 1, SINK)
+    answers = dict(data_flow_exists="yes", input_attacker_controlled="yes", impact_plausible="yes")
+    for control, status in ((CHECK, "REJECTED_BY_REVIEW"), ("hidden();", "NEEDS_MORE_EVIDENCE")):
+        review = ReviewerAssessment(
+            reviewer_model="r", verdict="reject", rationale="because", cited_control=control,
+            effective_controls_exist="yes", **answers,
+        )  # fmt: skip
+        assert _apply(claim, review, inventory).status == status
 
 
 def test_claim_text_cannot_imitate_the_prompt():
