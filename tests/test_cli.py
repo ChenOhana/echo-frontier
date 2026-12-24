@@ -176,6 +176,16 @@ def test_the_result_is_printed_even_if_it_cannot_be_saved(tmp_path):
     assert "could not be saved" in result.output
 
 
+def test_the_report_is_saved_even_if_printing_fails(monkeypatch, tmp_path):
+    def closed(_):
+        raise BrokenPipeError
+
+    monkeypatch.setattr("echo_frontier.cli.print_scan", closed)
+    assert runner.invoke(app, ["demo"]).exit_code != 0
+    (folder,) = (tmp_path / "reports/scans").iterdir()
+    assert (folder / "researcher-report.html").exists()
+
+
 def test_an_unusable_folder_is_found_before_the_model_is_paid(scanned, tmp_path):
     (tmp_path / "reports").write_text("")
     result = scanned(RISKY, failures={1: AssertionError("the model must not be called")})

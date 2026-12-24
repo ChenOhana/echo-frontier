@@ -163,13 +163,19 @@ def _why_read(chunk: SourceChunk) -> str:
 
 
 def _finish(report: ScanReport, folder: Path) -> None:
-    """Print and save the report. Exits non-zero if nothing was analysed, so it cannot pass as clean."""
-    print_scan(report)
-    typer.echo("\nCONFIDENTIAL: do not publish or forward.")
+    """Save, then print: printing can be cut off, for example by `| head`, and a scan costs money.
+
+    Exits non-zero if nothing was analysed, so it cannot pass as clean.
+    """
+    problem = None
     try:
         saved = save(report, folder)
     except OSError as error:
-        _fail(f"the report could not be saved: {error.strerror or error}", EXIT_FAILURE)
+        problem = error.strerror or str(error)
+    print_scan(report)
+    typer.echo("\nCONFIDENTIAL: do not publish or forward.")
+    if problem:
+        _fail(f"the report could not be saved: {problem}", EXIT_FAILURE)
     customer = saved.customer or "not created, because no finding is strong enough"
     typer.echo("Open the reports in a browser:")
     typer.echo(f"  Researcher report  {saved.researcher}")
