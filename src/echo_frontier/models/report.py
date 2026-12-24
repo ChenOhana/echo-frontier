@@ -8,6 +8,7 @@ from .assessment import Queue
 from .base import FrozenModel
 from .finding import DismissedOperation, Finding
 from .package import DownloadedArtifact
+from .published import PublishedAdvisory
 from .source import ScanCoverage
 
 
@@ -36,6 +37,7 @@ class ScanReport(FrozenModel):
     coverage: ScanCoverage
     findings: tuple[Finding, ...] = ()  # ranked, with the removed ones last
     dismissed: tuple[DismissedOperation, ...] = ()
+    published: tuple[PublishedAdvisory, ...] | None = None  # None if we could not find out
 
     @model_validator(mode="after")
     def _check_reviewers_are_independent(self) -> "ScanReport":

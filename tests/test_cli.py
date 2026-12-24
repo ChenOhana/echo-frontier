@@ -4,7 +4,7 @@ from tarfile import SYMTYPE
 import pytest
 from archives import member, tgz
 from live import LiveModel
-from registry import NPM_FILE, NPM_META, FakeRegistry, npm_manifest
+from registry import NPM_FILE, NPM_META, OSV, FakeRegistry, npm_manifest
 from typer.testing import CliRunner
 
 from echo_frontier.cli import app
@@ -34,7 +34,9 @@ def served(monkeypatch):
     """Point the CLI at a fake registry. Call it with the archive and manifest changes."""
 
     def serve(data, **manifest):
-        registry = FakeRegistry({NPM_META: npm_manifest(data, **manifest), NPM_FILE: data})
+        registry = FakeRegistry(
+            {NPM_META: npm_manifest(data, **manifest), NPM_FILE: data, OSV: {}}
+        )
         monkeypatch.setattr("echo_frontier.orchestrator.RegistryClient", registry.client)
 
     return serve

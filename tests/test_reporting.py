@@ -12,6 +12,7 @@ from test_models_report import make_report
 
 from echo_frontier.advisory import draft_advisory
 from echo_frontier.models.finding import DismissedOperation, FindingStatus, ReviewerAssessment
+from echo_frontier.models.published import PublishedAdvisory
 from echo_frontier.models.source import SkippedFile
 from echo_frontier.orchestrator import scan_demo
 from echo_frontier.prioritization import prioritize
@@ -56,7 +57,8 @@ def report_with(text, *, synthetic=True):
         impact_plausible="yes", missing_evidence=(text,),
     )  # fmt: skip
     (finding,) = validate([claim], make_inventory({"a.js": quote + "\n\n"}))
-    (finding,) = prioritize([finding.model_copy(update={"review": review})])
+    known = {"review": review, "maybe_published_as": (text,)}
+    (finding,) = prioritize([finding.model_copy(update=known)])
     finding = finding.model_copy(update={"advisory": draft_advisory(finding, "a" * 64)})
     report = make_report(finding)
     metadata = report.artifact.metadata.model_copy(update={"withdrawn_reason": text})
@@ -66,6 +68,7 @@ def report_with(text, *, synthetic=True):
             "artifact": report.artifact.model_copy(update={"metadata": metadata}),
             "coverage": report.coverage.model_copy(update={"skipped": skipped}),
             "metadata": report.metadata.model_copy(update={"errors": (text,)}),
+            "published": (PublishedAdvisory(names=(text,), summary=text),),
             "dismissed": (DismissedOperation(operation=text, reason=text),),
         }
     )
@@ -249,6 +252,17 @@ def test_a_likely_unknown_vulnerability_is_flagged_first():
     summary = Page(researcher_report(make_report(flagged))).words.split("Look at first")[0]
     assert "Private review required for 1." in summary
     assert "Do not open a public issue" in summary
+
+
+def test_an_unknown_answer_about_advisories_is_not_shown_as_none():
+    (finding,) = report_with("plain").findings
+    report = make_report(finding.model_copy(update={"maybe_published_as": ()}))
+    unknown = Page(researcher_report(report)).words
+    assert "Any finding may already be public." in unknown
+    assert "Already public? Not known." in unknown
+    none = Page(researcher_report(report.model_copy(update={"published": ()}))).words
+    assert "No published advisory covers this version." in none
+    assert "Not known." not in none
 
 
 def test_missing_review_and_partial_coverage_are_stated():

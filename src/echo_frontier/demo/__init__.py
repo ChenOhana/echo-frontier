@@ -15,10 +15,21 @@ from typing import Any
 from ..errors import ModelUnavailableError
 from ..llm import Completion
 from ..llm.base import T
+from ..models.finding import VulnerabilityFamily
 from ..models.package import ArtifactKind, DownloadedArtifact, PackageMetadata, PackageRef
+from ..models.published import PublishedAdvisory
 
 _HERE = Path(__file__).parent
 _CHUNK_HEADER = re.compile(r'^=== CHUNK (\S+) (".*") \w+ ===$', re.MULTILINE)
+
+PUBLISHED = (
+    PublishedAdvisory(
+        names=("SYNTHETIC-1",),
+        summary="[SYNTHETIC] Prototype pollution in synthetic-demo-package",
+        families=(VulnerabilityFamily.PROTOTYPE_POLLUTION,),
+    ),
+    PublishedAdvisory(names=("SYNTHETIC-2",), summary="[SYNTHETIC] Weak random numbers"),
+)
 
 
 def create_artifact(folder: Path) -> DownloadedArtifact:

@@ -6,16 +6,19 @@ import textwrap
 import typer
 
 from .models.finding import Finding
+from .models.published import PublishedAdvisory
 from .models.report import ScanReport
 from .models.source import CoverageStatus, ScanCoverage
 from .wording import (
     ROLES,
     VERDICTS,
+    already_public,
     answers,
     coverage_rows,
     location,
     notes,
     outcome,
+    published_summary,
     quotes_summary,
     removal,
     spaced,
@@ -55,6 +58,8 @@ def print_scan(report: ScanReport) -> None:
         if not report.findings:
             row("", "No candidates were reported. That does not mean the package is safe.")
 
+    row("Published", published_summary(report))
+
     number = 0
     for title, group in (
         ("LOOK AT FIRST, UNVERIFIED", report.actionable),
@@ -64,13 +69,20 @@ def print_scan(report: ScanReport) -> None:
             _rule(f"{title} ({len(group)})")
         for finding in group:
             number += 1
-            _print_finding(number, finding)
+            _print_finding(number, finding, report.published)
 
     if report.removed:
         _rule(f"REMOVED ({len(report.removed)})")
         for finding in report.removed:
             heading(finding.candidate.title)
             _text(removal(finding, report.findings))
+
+    if report.published:
+        _rule(f"PUBLISHED ADVISORIES FOR THIS VERSION ({len(report.published)})")
+        for advisory in report.published:
+            typer.echo("")
+            _text(", ".join(advisory.names))
+            _text(advisory.summary, 5)
 
     if report.dismissed:
         _rule(f"SEEN BY THE MODEL, BUT NOT REPORTED ({len(report.dismissed)})")
@@ -86,7 +98,9 @@ def print_scan(report: ScanReport) -> None:
         row("  Problem", error)
 
 
-def _print_finding(number: int, finding: Finding) -> None:
+def _print_finding(
+    number: int, finding: Finding, published: tuple[PublishedAdvisory, ...] | None
+) -> None:
     claim, review = finding.candidate, finding.review
     typer.echo("")
     _wrap(claim.title, first=f"{number}. ", rest="   ", bold=True)
@@ -98,6 +112,7 @@ def _print_finding(number: int, finding: Finding) -> None:
         _text(note)
 
     _section("What could happen", claim.impact)
+    _section("Already public?", already_public(finding, published))
     _section("What an attacker controls", claim.attacker_input)
     _section("How it works", claim.reasoning)
     _bullets("Only if", claim.preconditions)
