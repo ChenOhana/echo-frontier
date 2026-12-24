@@ -12,6 +12,7 @@ from ..models.finding import (
     ReviewVerdict,
 )
 from ..models.source import SourceInventory
+from .context import choose_code
 from .prompt import SYSTEM_PROMPT, ReviewAnswers, build_prompt
 
 STAGE = "review"
@@ -97,9 +98,8 @@ def _unsupported_rejection(
         return None
     if assessment.effective_controls_exist is ReviewAnswer.YES:
         control = " ".join((assessment.cited_control or "").split())
-        paths = {item.path for item in finding.candidate.evidence if item.path}
-        files = [file for path in paths if (file := inventory.get(path))]
-        if len(control) >= _MIN_CONTROL and any(control in " ".join(f.text.split()) for f in files):
+        texts = [" ".join(file.text.split()) for file, _ in choose_code(finding, inventory)]
+        if len(control) >= _MIN_CONTROL and any(control in text for text in texts):
             return None
         return "The reviewer rejected this because of a check that is not in the code."
     if assessment.impact_plausible is no:

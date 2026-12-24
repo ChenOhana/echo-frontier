@@ -5,10 +5,8 @@ from pydantic import BaseModel, Field
 from ..models.assessment import Severity
 from ..models.finding import Finding, ReviewAnswer, ReviewVerdict
 from ..models.source import SourceInventory
-from ..source_analysis import import_lines, show_readme
-
-_CONTEXT_LINES = 40
-_MAX_CONTEXT_CHARS = 40_000
+from ..source_analysis import show_readme
+from .context import MAX_CODE_CHARS, Shown, choose_code, show_line
 
 SYSTEM_PROMPT = """\
 You are a skeptical security reviewer. Another researcher claims that a published open source package
@@ -59,9 +57,7 @@ class ReviewAnswers(BaseModel):
 
 
 def build_prompt(finding: Finding, inventory: SourceInventory) -> str:
-    """Show the claim and each cited file, with real line numbers.
-
-    A file that does not fit is reduced to its imports and the code around the evidence.
+    """Show the claim, the cited files and what else fits, with real line numbers.
 
     The first model's confidence, severity reasoning and doubts are left out, so that
     the reviewer forms its own opinion.
@@ -89,7 +85,7 @@ def build_prompt(finding: Finding, inventory: SourceInventory) -> str:
         json.dumps(fields, indent=1, ensure_ascii=False),
         "",
         *show_readme(inventory.readme),
-        *_code_around(finding, inventory),
+        *_show_code(choose_code(finding, inventory), len(inventory.files)),
         "",
         "=== END OF PACKAGE DATA ===",
         "Try to disprove the claim above.",
@@ -97,34 +93,24 @@ def build_prompt(finding: Finding, inventory: SourceInventory) -> str:
     return "\n".join(parts)
 
 
-def _code_around(finding: Finding, inventory: SourceInventory) -> list[str]:
-    wanted: dict[str, set[int]] = {}
-    for check in finding.evidence_checks:
-        item = finding.candidate.evidence[check.evidence_index]
-        lines = check.observed_lines or item.lines
-        if item.path and lines:
-            near = range(max(1, lines.start - _CONTEXT_LINES), lines.end + _CONTEXT_LINES + 1)
-            wanted.setdefault(item.path, set()).update(near)
-
+def _show_code(shown: Shown, files_total: int) -> list[str]:
     parts = []
-    budget = _MAX_CONTEXT_CHARS
-    for path, numbers in wanted.items():
-        file = inventory.get(path)
-        if file is None:
-            continue
-        parts += ["", f"=== FILE {json.dumps(path)} ==="]
-        if len(file.text) <= budget:
-            numbers = set(range(1, len(file.lines) + 1))
-        else:
-            numbers |= set(import_lines(file.lines, file.language))
+    budget = MAX_CODE_CHARS  # lines around the evidence can be too long even on their own
+    for file, numbers in shown:
+        lines = file.lines
+        parts += ["", f"=== FILE {json.dumps(file.path)} ==="]
         previous = 0
-        for number in sorted(n for n in numbers if n <= len(file.lines)):
-            line = f"{number}| {file.lines[number - 1]}"
-            budget -= len(line)
+        for number in numbers:
+            line = show_line(number, lines[number - 1])
+            budget -= len(line) + 1
             if budget < 0:
                 return [*parts, "[more code was left out]"]
             if number != previous + 1:
                 parts.append("[lines left out]")
             parts.append(line)
             previous = number
+        if previous < len(lines):
+            parts.append("[lines left out]")
+    if hidden := files_total - len(shown):
+        parts += ["", f"[{hidden} more files of the package are not shown]"]
     return parts
