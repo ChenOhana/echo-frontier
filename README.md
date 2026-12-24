@@ -7,31 +7,13 @@ Every finding is unverified. The tool never runs package code, and reports stay 
 
 ## How it works
 
-```mermaid
-flowchart TD
-    pkg([npm or PyPI package]) -->|exact version| fetch[Fetch]
-    fetch -->|verified archive| extract[Extract]
-    extract -->|package files| prepare[Prepare]
-    prepare -->|numbered chunks| discover{{Discover: AI model}}
-    discover -->|candidates| validate[Validate evidence]
-    validate -->|checked quotes| review{{Review: different AI model}}
-    review -->|kept claims| score[Score]
-    score -->|actionable| report[Local report]
-    score -->|watchlist| report
-    report --> human([Security researcher])
-    extract -.->|hostile archive| stop([Stop])
-    validate -.->|invented quote| removed[Removed, reason kept]
-    review -.->|rejected| removed
-    removed -.-> report
+1. **Fetch and extract:** download the exact version, check its hash and unpack it safely.
+2. **Discover:** an AI model reads the code and flags candidates.
+3. **Validate:** ordinary code checks that every quote is really in the package.
+4. **Review:** a different AI model tries to disprove each claim.
+5. **Rank and report:** ordinary code scores what is left and writes the reports.
 
-    classDef code fill:#d9efea,stroke:#1d5a55,color:#022227
-    classDef ai stroke:#8b85d1,stroke-width:3px
-    class fetch,extract,prepare,discover,validate,review,score,report code
-    class discover,review ai
-```
-
-Stages with a purple border use an AI model. Ordinary code decides whether evidence is real and how a finding
-ranks. For a visual overview, open `docs/progress.html` in a browser.
+For a visual overview, open `docs/progress.html` in a browser.
 
 ## Set up
 
