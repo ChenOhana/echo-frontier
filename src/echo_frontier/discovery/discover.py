@@ -1,7 +1,7 @@
 from collections.abc import Sequence
 from functools import partial
 
-from ..llm import LLMProvider, OnAnswer, ask_all
+from ..llm import LLMProvider, Tell, ask_all
 from ..models.finding import (
     DiscoveryResult,
     DismissedOperation,
@@ -23,7 +23,7 @@ def discover(
     max_request_chars: int,
     concurrency: int = 1,
     synthetic: bool = False,
-    on_answer: OnAnswer | None = None,
+    tell: Tell = lambda _: None,
 ) -> DiscoveryResult:
     """Ask about every chunk. A failed request costs coverage, never the whole scan."""
     batches = _group(source.chunks, max_request_chars)
@@ -31,7 +31,7 @@ def discover(
         partial(llm.complete, SYSTEM_PROMPT, build_prompt(artifact, source, batch), DiscoveryAnswer)
         for batch in batches
     ]
-    replies = ask_all(requests, concurrency, on_answer)
+    replies = ask_all(requests, concurrency, tell)
 
     candidates: list[VulnerabilityCandidate] = []
     dismissed: list[DismissedOperation] = []

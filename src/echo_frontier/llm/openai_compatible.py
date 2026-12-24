@@ -1,14 +1,22 @@
 import json
-from typing import Any
+from dataclasses import dataclass
+from typing import Any, Generic
 
 import httpx
 from pydantic import SecretStr
 
-from ..errors import ModelAccessError, ModelError, ModelOutputError, ModelUnavailableError
+from ..errors import ModelAccessError, ModelError, ModelOutputError, ModelUnavailableError, RateLimitError
 from .base import Completion, Sleep, T, parse_answer, real_sleep, with_retries
 
-_RATE_LIMIT_WAIT = 15  # seconds, if the server does not say. Most limits are per minute
 _FORMATS = ("json_schema", "json_object", "none")
+
+
+@dataclass
+class _Question(Generic[T]):
+    system: str
+    user: str
+    schema: type[T]
+    format: int = 0  # formats before this one were refused. Remembered during a pause
 
 
 class OpenAICompatibleProvider:
@@ -37,37 +45,40 @@ class OpenAICompatibleProvider:
         self._format = 0
 
     def complete(self, system: str, user: str, schema: type[T]) -> Completion[T]:
-        return with_retries(lambda: self._ask(system, user, schema), self._retries, self._sleep)
+        question = _Question(system, user, schema)
+        return with_retries(lambda: self._ask(question), self._retries, self._sleep)
 
-    def _ask(self, system: str, user: str, schema: type[T]) -> Completion[T]:
-        json_schema = schema.model_json_schema()
+    def _ask(self, question: _Question[T]) -> Completion[T]:
+        json_schema = question.schema.model_json_schema()
         # Always in the prompt as well, for servers that ignore response_format.
-        system = f"{system}\n\nAnswer only with JSON that matches this schema:\n{json.dumps(json_schema)}"
+        system = f"{question.system}\n\nAnswer only with JSON that matches this schema:\n{json.dumps(json_schema)}"
         while True:
-            attempt = self._format
+            question.format = max(self._format, question.format)
             body: dict[str, Any] = {
                 "model": self._model,
                 "messages": [
                     {"role": "system", "content": system},
-                    {"role": "user", "content": user},
+                    {"role": "user", "content": question.user},
                 ],
             }
-            if _FORMATS[attempt] == "json_schema":
+            if _FORMATS[question.format] == "json_schema":
                 body["response_format"] = {
                     "type": "json_schema",
-                    "json_schema": {"name": schema.__name__, "schema": json_schema},
+                    "json_schema": {"name": question.schema.__name__, "schema": json_schema},
                 }
-            elif _FORMATS[attempt] == "json_object":
+            elif _FORMATS[question.format] == "json_object":
                 body["response_format"] = {"type": "json_object"}
 
             response = self._post(body)
-            if response.status_code in (400, 422) and attempt + 1 < len(_FORMATS):
-                # Not "+= 1": parallel requests can fail together and would skip a mode.
-                self._format = max(self._format, attempt + 1)
-                continue
-            if response.status_code != 200:
-                raise _problem(response)
-            return self._read(response, schema)
+            if response.status_code not in (400, 422) or question.format == len(_FORMATS) - 1:
+                break
+            question.format += 1
+        if response.status_code != 200:
+            raise _problem(response)
+        # Only now is it clear that the format was the problem, and not this request.
+        # Never go back: a parallel request can have learned more in the meantime.
+        self._format = max(self._format, question.format)
+        return self._read(response, question.schema)
 
     def _post(self, body: dict[str, Any]) -> httpx.Response:
         try:
@@ -81,9 +92,12 @@ class OpenAICompatibleProvider:
         try:
             data = response.json()
             choice = data["choices"][0]
-            text = choice["message"]["content"]
-        except (ValueError, KeyError, IndexError, TypeError) as error:
+            text = choice["message"].get("content")
+            refused = choice.get("finish_reason") == "content_filter" or choice["message"].get("refusal")
+        except (ValueError, KeyError, IndexError, TypeError, AttributeError) as error:
             raise ModelOutputError("The model API returned an unexpected response.") from error
+        if refused:
+            raise ModelError("The model refused to answer this request.")
         if choice.get("finish_reason") == "length":
             raise ModelOutputError("The model's answer was cut off by its length limit.")
         if not isinstance(text, str) or not text.strip():
@@ -93,7 +107,7 @@ class OpenAICompatibleProvider:
 
 def _problem(response: httpx.Response) -> ModelError:
     status = response.status_code
-    if status in (401, 403):
+    if status == 401:
         return ModelAccessError("The model API rejected the key. Check OPENAI_API_KEY.")
     if status == 404:
         return ModelAccessError(
@@ -104,8 +118,14 @@ def _problem(response: httpx.Response) -> ModelError:
         if "insufficient_quota" in response.text:
             return ModelAccessError("Your model API account has no credit left.")
         asked = response.headers.get("retry-after", "")
-        wait = float(asked) if asked.isdecimal() else _RATE_LIMIT_WAIT
-        return ModelUnavailableError("The model API is limiting requests (HTTP 429).", wait)
+        wait = float(asked) if asked.isdecimal() else None
+        return RateLimitError("The model API is limiting requests (HTTP 429).", wait)
     if status in (408, 409) or status >= 500:
         return ModelUnavailableError(f"The model API is busy or failing (HTTP {status}).")
+    if status in (400, 403, 413, 422):
+        # Often a content filter or the size, so other requests can still work.
+        return ModelError(
+            f"The model API refused this request (HTTP {status}). "
+            "If all are refused, run `echo-frontier check-model`."
+        )
     return ModelAccessError(f"The model API refused the request (HTTP {status}).")

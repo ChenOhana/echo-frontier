@@ -1,5 +1,8 @@
 """Expected failures. Every message is safe to show and never quotes remote text."""
 
+from collections.abc import Callable
+from typing import Any
+
 
 class EchoFrontierError(Exception):
     pass
@@ -62,11 +65,19 @@ class ModelAccessError(ModelError):
 
 
 class ModelUnavailableError(ModelError):
-    """Timeout, overload or server error. Worth another try, after `wait` seconds if given."""
+    """Timeout, overload or server error. Worth another try."""
 
-    def __init__(self, message: str, wait: float = 0) -> None:
+
+class RateLimitError(ModelError):
+    """Too many requests at once. Worth another try, after `wait` seconds if the server said so.
+
+    `resume` continues the request where it stopped, so that nothing is asked or paid for twice.
+    """
+
+    def __init__(self, message: str, wait: float | None = None) -> None:
         super().__init__(message)
         self.wait = wait
+        self.resume: Callable[[], Any] | None = None
 
 
 class ModelOutputError(ModelError):

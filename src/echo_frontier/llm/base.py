@@ -2,16 +2,15 @@ import json
 import time
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
+from functools import partial
 from typing import Any, Generic, Protocol, TypeVar
 
 from pydantic import BaseModel, ValidationError
 
-from ..errors import ModelError, ModelOutputError, ModelUnavailableError
+from ..errors import ModelError, ModelOutputError, ModelUnavailableError, RateLimitError
 
 T = TypeVar("T", bound=BaseModel)
 Sleep = Callable[[float], None]
-
-_LONGEST_WAIT = 60  # seconds, whatever the server asks for
 
 
 @dataclass(frozen=True)
@@ -30,11 +29,11 @@ class LLMProvider(Protocol):
 
 
 def with_retries(
-    call: Callable[[], Completion[T]], retries: int, sleep: Sleep
+    call: Callable[[], Completion[T]], retries: int, sleep: Sleep, first_attempt: int = 0
 ) -> Completion[T]:
     """Try again after a problem that can pass. If no answer is fully valid, use the best part."""
     best: Completion[T] | None = None
-    for attempt in range(retries + 1):
+    for attempt in range(first_attempt, retries + 1):
         try:
             return call()
         except ModelError as error:
@@ -45,8 +44,10 @@ def with_retries(
             if attempt == retries or not can_pass:
                 if best:
                     return best
+                if isinstance(error, RateLimitError):
+                    error.resume = partial(with_retries, call, retries, sleep, attempt)
                 raise
-            sleep(max(2**attempt, min(getattr(error, "wait", 0), _LONGEST_WAIT)))
+            sleep(2**attempt)
     raise AssertionError("unreachable")
 
 

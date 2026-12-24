@@ -1,7 +1,7 @@
 """Connects the components. Holds no analysis, scoring or validation logic."""
 
 import tempfile
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
@@ -15,7 +15,7 @@ from .discovery import discover
 from .extraction import build_inventory, extract
 from .fetch import adapter_for
 from .fetch.http import RegistryClient
-from .llm import LLMProvider, OnAnswer
+from .llm import LLMProvider, Tell
 from .models.finding import Finding
 from .models.package import DownloadedArtifact, PackageRef
 from .models.report import ScanMetadata, ScanMode, ScanReport
@@ -24,9 +24,6 @@ from .prioritization import prioritize
 from .review import ReviewResult, review
 from .source_analysis import measure_coverage, prepare
 from .validation import merge_duplicates, validate
-
-
-Tell = Callable[[str], None]
 
 
 @contextmanager
@@ -101,7 +98,7 @@ def _analyse(
         max_request_chars=limits.max_request_chars,
         concurrency=concurrency,
         synthetic=synthetic,
-        on_answer=_count(tell, "Reading the code"),
+        tell=_during("Reading the code", tell),
     )
     # Validation is free and comes first, so no review is spent on invented evidence.
     findings = merge_duplicates(validate(discovery.candidates, inventory))
@@ -113,7 +110,7 @@ def _analyse(
             reviewer,
             max_reviews=limits.max_reviews,
             concurrency=concurrency,
-            on_answer=_count(tell, "Challenging the claims"),
+            tell=_during("Challenging the claims", tell),
         )
     return ScanReport(
         metadata=ScanMetadata(
@@ -133,8 +130,8 @@ def _analyse(
     )
 
 
-def _count(tell: Tell, stage: str) -> OnAnswer:
-    return lambda done, total: tell(f"{stage}: {done} of {total} requests done")
+def _during(stage: str, tell: Tell) -> Tell:
+    return lambda text: tell(f"{stage}: {text}")
 
 
 def _with_advisory(finding: Finding, archive_sha256: str) -> Finding:

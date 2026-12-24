@@ -2,7 +2,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import partial
 
-from ..llm import LLMProvider, OnAnswer, ask_all
+from ..llm import LLMProvider, Tell, ask_all
 from ..models.assessment import Severity
 from ..models.finding import (
     Finding,
@@ -33,7 +33,7 @@ def review(
     *,
     max_reviews: int,
     concurrency: int = 1,
-    on_answer: OnAnswer | None = None,
+    tell: Tell = lambda _: None,
 ) -> ReviewResult:
     """Review what survived validation, most severe first. A failed review changes nothing."""
     waiting = [f for f in findings if not f.status.is_removed]
@@ -43,7 +43,7 @@ def review(
         partial(llm.complete, SYSTEM_PROMPT, build_prompt(finding, inventory), ReviewAnswers)
         for finding in chosen
     ]
-    replies = ask_all(requests, concurrency, on_answer)
+    replies = ask_all(requests, concurrency, tell)
 
     reviewed: dict[str, Finding] = {}
     models: list[str] = []

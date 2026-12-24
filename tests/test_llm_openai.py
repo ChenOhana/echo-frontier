@@ -4,7 +4,13 @@ import httpx
 import pytest
 from pydantic import BaseModel, SecretStr
 
-from echo_frontier.errors import ModelAccessError, ModelOutputError, ModelUnavailableError
+from echo_frontier.errors import (
+    ModelAccessError,
+    ModelError,
+    ModelOutputError,
+    ModelUnavailableError,
+    RateLimitError,
+)
 from echo_frontier.llm.openai_compatible import OpenAICompatibleProvider
 
 
@@ -94,6 +100,33 @@ def test_requests_that_fail_together_do_not_skip_a_format():
     assert formats == ["json_schema", "json_schema", "json_object", "json_object"]
 
 
+def test_one_refused_request_does_not_change_the_format_of_the_others():
+    api = Api(*[httpx.Response(400)] * 3, reply())
+    provider = api.provider()
+    with pytest.raises(ModelError):
+        provider.complete("s", "refused", Answer)
+    provider.complete("s", "u", Answer)
+    assert api.requests[-1][1]["response_format"]["type"] == "json_schema"
+
+
+@pytest.mark.parametrize(
+    ("response", "sent"),
+    [
+        (httpx.Response(400), 3),  # once in each format
+        (httpx.Response(403), 1),
+        (httpx.Response(413), 1),
+        (reply(None, finish="content_filter"), 1),
+        (httpx.Response(200, json={"choices": [{"message": {"refusal": "I cannot help"}}]}), 1),
+    ],
+)
+def test_a_refusal_concerns_one_request_and_is_not_repeated(response, sent):
+    api = Api(response)
+    with pytest.raises(ModelError, match="refused") as caught:
+        api.ask()
+    assert type(caught.value) is ModelError  # any other kind stops the scan or asks again
+    assert (len(api.requests), api.waits) == (sent, [])
+
+
 @pytest.mark.parametrize(
     "text",
     [
@@ -146,12 +179,12 @@ def test_a_problem_outside_the_claims_is_not_ignored():
 
 
 @pytest.mark.parametrize(
-    "failure", [httpx.Response(429), httpx.Response(503), httpx.ReadTimeout("slow"), reply("oops")]
+    "failure", [httpx.Response(503), httpx.ReadTimeout("slow"), reply("oops")]
 )
 def test_temporary_failures_are_retried(failure):
     api = Api(failure, reply())
     assert api.ask().value.value == 1
-    assert api.waits in ([1], [15])  # longer after a rate limit
+    assert api.waits == [1]
 
 
 @pytest.mark.parametrize(
@@ -181,12 +214,38 @@ def test_setup_problems_are_not_retried(status, hint):
     assert "test-key" not in str(caught.value)
 
 
-@pytest.mark.parametrize(("header", "wait"), [("7", 7), ("9999", 60), ("Wed, 21 Oct", 15), (None, 15)])
-def test_a_rate_limit_is_waited_out(header, wait):
+@pytest.mark.parametrize(("header", "wait"), [("7", 7), ("Wed, 21 Oct", None), (None, None)])
+def test_a_rate_limit_is_left_to_the_request_loop(header, wait):
     limited = httpx.Response(429, headers={"retry-after": header} if header else {})
-    api = Api(limited, reply())
-    assert api.ask().value.value == 1
-    assert api.waits == [wait]
+    api = Api(limited)
+    with pytest.raises(RateLimitError) as caught:
+        api.ask()
+    assert caught.value.wait == wait
+    assert (len(api.requests), api.waits) == (1, [])
+
+
+def test_after_a_pause_a_request_continues_where_it_stopped():
+    """Starting again would repeat the refused formats, and the paid but malformed answer."""
+    limited = httpx.Response(429)
+    api = Api(limited, httpx.Response(400), limited, httpx.Response(400), limited, reply("oops"), limited, reply())
+    provider = api.provider()
+    request = lambda: provider.complete("s", "u", Answer)  # noqa: E731
+    for _ in range(4):
+        with pytest.raises(RateLimitError) as caught:
+            request()
+        request = caught.value.resume
+    assert request().value.value == 1
+    formats = [body.get("response_format", {}).get("type") for _, body in api.requests]
+    assert formats == ["json_schema"] * 2 + ["json_object"] * 2 + [None] * 4
+
+
+def test_a_pause_does_not_give_extra_retries():
+    api = Api(reply("oops"), httpx.Response(429), reply("oops"))
+    with pytest.raises(RateLimitError) as caught:
+        api.ask()
+    with pytest.raises(ModelOutputError):
+        caught.value.resume()
+    assert len(api.requests) == 4  # three answers, as without the pause
 
 
 def test_an_empty_account_is_not_retried():
