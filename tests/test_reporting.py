@@ -194,12 +194,12 @@ def test_the_researcher_report_answers_what_a_reader_needs():
 
 
 def test_nothing_internal_reaches_the_customer(tmp_path):
-    saved = save(scan_demo(), tmp_path)
-    page = Page(saved.customer.read_text())
+    report = scan_demo()
+    page = Page(save(report, tmp_path).customer.read_text())
     assert BANNER in page.words
     assert "Possible command injection in synthetic-demo-package" in page.words
     assert "No verified fix is available." in page.words
-    assert f"SHA-256 of the examined archive {scan_demo().artifact.sha256}" in page.words
+    assert f"SHA-256 of the examined archive {report.artifact.sha256}" in page.words
     assert page.tags["mark"] == 4  # the package, in the title and the summary of both drafts
     for internal in (
         "backup", "exec", "81.5", "riority", "onfidence", "eviewer", "invented", "atchlist",
