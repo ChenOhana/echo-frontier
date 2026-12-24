@@ -13,7 +13,7 @@ Every finding is unverified. The tool never runs package code, and reports stay 
 4. **Review:** a different AI model tries to disprove each claim.
 5. **Rank and report:** ordinary code scores what is left and writes the reports.
 
-For a visual overview, open `docs/progress.html` in a browser.
+For a visual overview, open `docs/build-overview.html` in a browser.
 
 ## Set up
 
