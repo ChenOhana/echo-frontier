@@ -88,7 +88,7 @@ class OpenAICompatibleProvider:
             raise ModelOutputError("The model's answer was cut off by its length limit.")
         if not isinstance(text, str) or not text.strip():
             raise ModelOutputError("The model gave no answer.")
-        return Completion(parse_answer(text, schema), str(data.get("model") or self._model))
+        return parse_answer(text, schema, str(data.get("model") or self._model))
 
 
 def _problem(response: httpx.Response) -> ModelError:

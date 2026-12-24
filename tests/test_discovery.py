@@ -104,6 +104,21 @@ def test_a_dismissal_at_a_missing_line_has_no_location(finder):
     assert dismissed and all(item.line is None for item in dismissed)
 
 
+def test_malformed_items_are_counted(finder):
+    model = finder(dropped=("candidates", "dismissed"))
+    result = run(model, chunk("a"), chunk("b", READ), max_request_chars=1)
+    assert result.candidates
+    assert result.analyzed_chunks == ("a", "b")
+    assert result.errors == ("Malformed items left out of the model's answers: 4",)
+
+
+def test_losing_every_claim_does_not_count_as_finding_nothing(finder):
+    model = finder(change=lambda answer: answer.candidates.clear(), dropped=("candidates",))
+    result = run(model, chunk("a"))
+    assert result.analyzed_chunks == ()
+    assert "every claim about them was malformed" in result.errors[0]
+
+
 def test_a_model_cannot_cite_a_chunk_from_another_request(finder):
     model = finder(change=cite_elsewhere(chunk_id="b"))
     result = run(model, chunk("a", start_line=40), chunk("b", READ), max_request_chars=1)

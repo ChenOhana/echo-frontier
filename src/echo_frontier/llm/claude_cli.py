@@ -138,7 +138,7 @@ class ClaudeCliProvider:
             raise ModelOutputError("Claude gave no structured answer.")
         used = result.get("modelUsage")
         model = next(iter(used), self._model) if isinstance(used, dict) else self._model
-        return Completion(parse_answer(json.dumps(answer), schema), model)
+        return parse_answer(json.dumps(answer), schema, model)
 
 
 def _was_interrupted(

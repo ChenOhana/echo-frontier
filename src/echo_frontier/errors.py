@@ -70,4 +70,11 @@ class ModelUnavailableError(ModelError):
 
 
 class ModelOutputError(ModelError):
-    """The model answered, but not with valid data. Worth another try."""
+    """The model answered, but not with valid data. Worth another try.
+
+    `usable` holds the valid part of the answer, if there is one.
+    """
+
+    def __init__(self, message: str, usable: object = None) -> None:
+        super().__init__(message)
+        self.usable = usable

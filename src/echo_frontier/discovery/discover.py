@@ -38,9 +38,14 @@ def discover(
     analyzed: list[str] = []
     models: list[str] = []
     errors: list[str] = []
+    malformed = 0
     for batch, reply in zip(batches, replies, strict=True):
         if isinstance(reply, str):
             errors.append(f"{len(batch)} chunks not analysed: {reply}")
+            continue
+        malformed += len(reply.dropped)
+        if "candidates" in reply.dropped and not reply.value.candidates:
+            errors.append(f"{len(batch)} chunks not analysed: every claim about them was malformed")
             continue
         analyzed += [chunk.chunk_id for chunk in batch]
         models.append(reply.model)
@@ -56,6 +61,8 @@ def discover(
                     **_claim_fields(claim),
                 )
             )
+    if malformed:
+        errors.append(f"Malformed items left out of the model's answers: {malformed}")
     return DiscoveryResult(
         candidates=tuple(candidates),
         dismissed=tuple(dismissed),

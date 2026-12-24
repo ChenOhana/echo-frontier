@@ -1,7 +1,8 @@
 """The model that the tests use: the one you connected, as in a real scan.
 
 No test invents a model's answer. To test how a fault is handled, a test damages a real
-answer (`change`) or raises an error instead of asking (`failures`, by request number).
+answer (`change`), says that items were left out of it (`dropped`), or raises an error
+instead of asking (`failures`, by request number).
 """
 
 from echo_frontier.config import LLMSettings
@@ -18,9 +19,9 @@ def load_settings():
 
 
 class LiveModel:
-    def __init__(self, settings, model, change=None, failures=None):
+    def __init__(self, settings, model, change=None, failures=None, dropped=()):
         self.settings, self.model = settings, model
-        self.change, self.failures = change, failures or {}
+        self.change, self.failures, self.dropped = change, failures or {}, dropped
         self.prompts = []
 
     def complete(self, system, user, schema):
@@ -34,4 +35,4 @@ class LiveModel:
         value = answer.value.model_copy(deep=True)
         if self.change:
             self.change(value)
-        return Completion(value, answer.model)
+        return Completion(value, answer.model, self.dropped)

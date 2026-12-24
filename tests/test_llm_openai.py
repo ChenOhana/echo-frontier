@@ -12,6 +12,16 @@ class Answer(BaseModel):
     value: int
 
 
+class Claim(BaseModel):
+    title: str
+    score: int
+
+
+class Claims(BaseModel):
+    claims: list[Claim]
+    note: str
+
+
 def reply(content='{"value": 1}', finish="stop"):
     choice = {"message": {"content": content}, "finish_reason": finish}
     return httpx.Response(200, json={"model": "model-a-2026", "choices": [choice]})
@@ -25,8 +35,8 @@ class Api:
         self.requests = []
         self.waits = []
 
-    def ask(self):
-        return self.provider().complete("system text", "user text", Answer)
+    def ask(self, schema=Answer):
+        return self.provider().complete("system text", "user text", schema)
 
     def provider(self):
         return OpenAICompatibleProvider(
@@ -84,8 +94,55 @@ def test_requests_that_fail_together_do_not_skip_a_format():
     assert formats == ["json_schema", "json_schema", "json_object", "json_object"]
 
 
-def test_accepts_fenced_json():
-    assert Api(reply('```json\n{"value": 3}\n```')).ask().value.value == 3
+@pytest.mark.parametrize(
+    "text",
+    [
+        '```json\n{"value": 3}\n```',
+        'Here is my answer:\n{"value": 3}\nLet me know if you need more.',
+        'The call f({}) and the object {"other": 1} are harmless.\n```json\n{"value": 3}\n```',
+    ],
+)
+def test_text_around_the_json_is_ignored(text):
+    api = Api(reply(text))
+    assert api.ask().value.value == 3
+    assert len(api.requests) == 1
+
+
+@pytest.mark.parametrize("text", ['{"value": 1} or {"value": 2}', "no JSON", '{"value": 1', "{" * 5000])
+def test_unclear_json_is_refused(text):
+    with pytest.raises(ModelOutputError, match="one clear JSON object"):
+        Api(reply(text)).ask()
+
+
+GOOD, BAD, WORSE = {"title": "a", "score": 1}, {"title": "b", "score": "high"}, {"title": "c"}
+
+
+def claims(*items, **other):
+    return reply(json.dumps({"claims": items, "note": "n"} | other))
+
+
+def test_one_malformed_claim_does_not_cost_the_others():
+    api = Api(claims(BAD, GOOD, WORSE))
+    completion = api.ask(Claims)
+    assert [claim.title for claim in completion.value.claims] == ["a"]
+    assert completion.dropped == ("claims", "claims")
+    assert len(api.requests) == 3  # a complete answer would have been better
+
+
+def test_a_complete_answer_is_preferred():
+    completion = Api(claims(GOOD, BAD), claims(GOOD, GOOD)).ask(Claims)
+    assert (len(completion.value.claims), completion.dropped) == (2, ())
+
+
+@pytest.mark.parametrize("later", [httpx.Response(503), httpx.Response(401), claims(GOOD, note=5), claims(BAD, WORSE)])
+def test_good_claims_survive_a_later_failure(later):
+    completion = Api(claims(GOOD, BAD), later).ask(Claims)
+    assert [claim.title for claim in completion.value.claims] == ["a"]
+
+
+def test_a_problem_outside_the_claims_is_not_ignored():
+    with pytest.raises(ModelOutputError):
+        Api(claims(GOOD, note=5)).ask(Claims)
 
 
 @pytest.mark.parametrize(
