@@ -12,6 +12,7 @@ ARCHIVE = b"synthetic archive bytes"
 NPM_META = "https://registry.npmjs.org/synthetic-pkg/1.0.0"
 NPM_FILE = "https://registry.npmjs.org/synthetic-pkg/-/synthetic-pkg-1.0.0.tgz"
 PYPI_META = "https://pypi.org/pypi/synthetic-pkg/1.0/json"
+OSV = "https://api.osv.dev/v1/query"
 PYPI_FILES = "https://files.pythonhosted.org/packages/aa/bb/"
 
 
@@ -23,6 +24,7 @@ class FakeRegistry:
             url: list(r) if isinstance(r, list) else [r] for url, r in responses.items()
         }
         self.requested = []
+        self.bodies = []
         self.waits = []
 
     def client(self):
@@ -31,6 +33,7 @@ class FakeRegistry:
     def _answer(self, request):
         url = str(request.url)
         self.requested.append(url)
+        self.bodies.append(json.loads(request.content) if request.content else None)
         queue = self.responses.get(url, [404])
         answer = queue.pop(0) if len(queue) > 1 else queue[0]
         if isinstance(answer, Exception):
