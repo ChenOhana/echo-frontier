@@ -47,11 +47,18 @@ class RegistryClient:
         self._client.close()
 
     def get_json(self, url: str) -> Any:
+        return self._json(url)
+
+    def post_json(self, url: str, body: dict[str, Any]) -> Any:
+        """Send a query. Only for services where this changes nothing, because it can be repeated."""
+        return self._json(url, body)
+
+    def _json(self, url: str, body: dict[str, Any] | None = None) -> Any:
         def read(response: httpx.Response) -> bytes:
             return b"".join(_limited(response, MAX_METADATA_BYTES))
 
         try:
-            return json.loads(self._request(url, read))
+            return json.loads(self._request(url, read, body))
         except ValueError as error:
             raise RegistryResponseError("The registry returned invalid JSON.") from error
 
@@ -80,12 +87,15 @@ class RegistryClient:
 
         return self._request(url, save)
 
-    def _request(self, url: str, read: Callable[[httpx.Response], T]) -> T:
+    def _request(
+        self, url: str, read: Callable[[httpx.Response], T], body: dict[str, Any] | None = None
+    ) -> T:
+        method = "GET" if body is None else "POST"
         for attempt in range(self._max_retries + 1):
             is_last = attempt == self._max_retries
             wait = float(2**attempt)
             try:
-                with self._client.stream("GET", url) as response:
+                with self._client.stream(method, url, json=body) as response:
                     if response.status_code == 200:
                         return read(response)
                     problem = _problem(response)

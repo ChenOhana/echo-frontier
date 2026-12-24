@@ -199,6 +199,7 @@ class Finding(FrozenModel):
     history: tuple[StatusChange, ...] = ()
     evidence_checks: tuple[EvidenceCheck, ...] = ()
     review: ReviewerAssessment | None = None
+    maybe_published_as: tuple[str, ...] = ()  # advisories for the same type of problem
     prioritization: PrioritizationResult | None = None
     advisory: CustomerAdvisory | None = None
     merged_into: str | None = None
