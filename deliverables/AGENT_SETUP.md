@@ -16,15 +16,15 @@ advisory.
 
 ## 1. Install
 
-You need `git` and `curl`. Get version 1.0.0:
+You need `git` and `curl`. Get version 1.0.1:
 
 ```bash
-git clone --branch v1.0.0 https://github.com/ChenOhana/echo-frontier.git
+git clone --branch v1.0.1 https://github.com/ChenOhana/echo-frontier.git
 cd echo-frontier
 ```
 
 Git mentions a "detached HEAD". That is expected. If the folder already exists, run
-`git fetch --tags && git checkout v1.0.0` in it instead. Run everything below from this folder.
+`git fetch --tags && git checkout v1.0.1` in it instead. Run everything below from this folder.
 
 If `uv --version` fails, install uv (macOS and Linux). For Windows, see https://docs.astral.sh/uv/.
 
