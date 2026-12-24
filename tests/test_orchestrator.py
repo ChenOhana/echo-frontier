@@ -1,7 +1,7 @@
 import pytest
 from archives import member, tgz
 from factories import make_ref
-from registry import NPM_FILE, NPM_META, FakeRegistry, npm_manifest
+from registry import NPM_FILE, NPM_META, OSV, FakeRegistry, npm_manifest
 
 from echo_frontier.config import Limits
 from echo_frontier.errors import ModelAccessError, ModelUnavailableError, UnsafeArchiveError
@@ -9,8 +9,9 @@ from echo_frontier.models.source import CoverageStatus, SkipReason
 from echo_frontier.orchestrator import load_source, open_package, scan_package
 
 
-def client_for(data):
-    return FakeRegistry({NPM_META: npm_manifest(data), NPM_FILE: data}).client()
+def client_for(data, osv=None):
+    answers = {NPM_META: npm_manifest(data), NPM_FILE: data, OSV: osv or {}}
+    return FakeRegistry(answers).client()
 
 
 @pytest.fixture
@@ -61,12 +62,12 @@ exports.fill = (template, data) => new Function("data", "return `" + template + 
 }
 
 
-def scan(finder, reviewer, **options):
+def scan(finder, reviewer, osv=None, **options):
     """Scan a small package with obvious problems, one file in each request."""
     files = [member(f"package/{name}.js", text.encode()) for name, text in FILES.items()]
     data = tgz(*files, member("package/README.md", b"Helpers for a public website."))
     limits = Limits(max_request_chars=1)
-    return scan_package(make_ref(), limits, finder, reviewer, client=client_for(data), **options)
+    return scan_package(make_ref(), limits, finder, reviewer, client=client_for(data, osv), **options)
 
 
 @pytest.fixture(scope="module")
@@ -134,10 +135,36 @@ def test_progress_is_told_step_by_step(full, finder, reviewer):
     lines = []
     scan(finder(), reviewer(), tell=lines.append)
     assert lines[0] == "Downloading the package"
-    assert lines[1] == "Reading the code: 1 of 3 requests done"
-    assert lines[3] == "Reading the code: 3 of 3 requests done"
+    assert lines[1] == "Looking up published advisories"
+    assert lines[2] == "Reading the code: 1 of 3 requests done"
+    assert lines[4] == "Reading the code: 3 of 3 requests done"
     total = len(full[2].prompts)
     assert lines[-1] == f"Challenging the claims: {total} of {total} requests done"
+
+
+def test_a_known_type_of_problem_is_not_called_a_possible_zero_day(full, finder, reviewer):
+    vulnerability = {"id": "GHSA-1", "database_specific": {"cwe_ids": ["CWE-78"]}}
+    report = scan(finder(), reviewer(), {"vulns": [vulnerability]})
+    assert len(report.published) == 1
+    before = {f.candidate.title: f for f in full[0].findings}
+    matches = [f for f in report.findings if f.maybe_published_as]
+    assert matches
+    for finding in report.findings:
+        same = before[finding.candidate.title]
+        assert same.maybe_published_as == ()
+        assert finding.prioritization == same.prioritization  # a hint never changes the rank
+        if finding.maybe_published_as:
+            assert finding.candidate.family == "command_injection"
+            assert finding.status != "POTENTIAL_ZERO_DAY_PRIVATE_REVIEW_REQUIRED"
+        else:
+            assert finding.status == same.status
+
+
+def test_a_scan_survives_a_failed_lookup(full, finder, reviewer):
+    report = scan(finder(), reviewer(), 500)
+    assert report.published is None
+    assert "could not be looked up" in report.metadata.errors[-1]
+    assert [f.status for f in report.findings] == [f.status for f in full[0].findings]
 
 
 def test_nothing_more_is_sent_after_an_interruption(finder, workspace):

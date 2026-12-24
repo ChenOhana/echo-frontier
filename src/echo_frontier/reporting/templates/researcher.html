@@ -78,6 +78,7 @@
 {% if finding.status == private %}<p class="alert"><b>Private review required.</b> Severe, well supported, and kept by the reviewer. Share it only privately.</p>{% endif %}
 <dl class="rows">
 <div><dt>Impact</dt><dd>{{ claim.impact|rich }}</dd></div>
+<div><dt>Already public?</dt><dd>{{ wording.already_public(finding, report.published) }}</dd></div>
 {% if weak %}
 <div><dt>Why it waits</dt><dd>{% for reason in waiting(finding) %}<p>{{ reason|line }}</p>{% endfor %}</dd></div>
 </dl>
@@ -143,6 +144,7 @@
 <p class="lead">{% if report.findings %}{{ "This sample has" if synthetic else "An AI model made" }} {{ report.findings|length }} claim{{ "" if report.findings|length == 1 else "s" }} about <mark>{{ ref.name }} {{ ref.version }}</mark>{{ story }}{% else %}No candidates were reported. That does not mean the package is safe.{% endif %}</p>
 {% if private_count %}<p class="alert"><b>Private review required for {{ private_count }}.</b> This could be an unpublished vulnerability. Share it only privately with the Echo team. Do not open a public issue.</p>{% endif %}
 <p>{{ covered }}{% if partial %} <b>Coverage is partial.</b>{% endif %} <a href="#coverage">See the limits</a></p>
+<p>{{ wording.published_summary(report) }}{% if report.published %} <a href="#published">See the list</a>{% endif %}</p>
 {% if report.findings and not scan.review_models %}<p><b>No independent review.</b> No second model challenged these claims.</p>{% endif %}
 {% if ranked %}
 <table>
@@ -199,6 +201,19 @@
 </section>
 {% endif %}
 
+{% if report.published %}
+<section id="published">
+<h2>Published advisories</h2>
+<p>Public problems of this version, from the OSV database. A finding of the same type may be one of them.</p>
+<details><summary>Show all {{ report.published|length }}</summary>
+<ul class="seen">
+{% for advisory in report.published %}
+<li><span class="place">{{ advisory.names|join(", ") }}</span><p>{{ advisory.summary|line }}</p></li>
+{% endfor %}
+</ul></details>
+</section>
+{% endif %}
+
 <section id="coverage">
 <h2>Coverage and limits</h2>
 <dl class="rows">{% for label, value in wording.coverage_rows(coverage) %}<div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}</dl>
@@ -208,7 +223,7 @@
 <h3>What this scan cannot tell you</h3>
 <ul>
 <li>Whether a finding is real. A matching quote proves that the code exists, not that the bug does. No code was run and nothing was reproduced.</li>
-<li>Whether it is already known. Published advisories were not checked.</li>
+<li>Whether it is already known. An advisory of the same type can describe another problem, and not every known problem has an advisory.</li>
 <li>Anything about other versions, dependencies, or applications that use the package.</li>
 <li>Whether several files or certain settings cause a problem together. Those are easily missed.</li>
 </ul>

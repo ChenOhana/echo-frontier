@@ -101,8 +101,8 @@ def _prioritize(finding: Finding) -> Finding:
         finding = finding.with_status(
             FindingStatus.POTENTIAL_ZERO_DAY_PRIVATE_REVIEW_REQUIRED,
             stage=STAGE,
-            reason="Severe, well supported, and kept by the reviewer. It is not confirmed, and "
-            "published advisories were not checked. Share it only privately.",
+            reason="Severe, well supported, and kept by the reviewer. It is not confirmed. "
+            "Share it only privately.",
         )
     result = PrioritizationResult(
         severity=severity,
@@ -239,4 +239,5 @@ def _needs_private_review(
         severity.score >= SEVERITY[Severity.HIGH]
         and confidence.score >= STRONG_CONFIDENCE
         and finding.review is not None  # doubted claims are already on the watchlist
+        and not finding.maybe_published_as
     )

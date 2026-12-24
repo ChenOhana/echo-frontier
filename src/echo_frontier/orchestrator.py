@@ -2,7 +2,7 @@
 
 import tempfile
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
@@ -10,20 +10,26 @@ from uuid import uuid4
 from . import __version__
 from .advisory import draft_advisory
 from .config import Limits
-from .demo import SampleFinder, SampleReviewer, create_artifact
+from .demo import PUBLISHED, SampleFinder, SampleReviewer, create_artifact
 from .discovery import discover
+from .errors import FetchError
 from .extraction import build_inventory, extract
 from .fetch import adapter_for
 from .fetch.http import RegistryClient
 from .llm import LLMProvider, Tell
 from .models.finding import Finding
 from .models.package import DownloadedArtifact, PackageRef
+from .models.published import PublishedAdvisory
 from .models.report import ScanMetadata, ScanMode, ScanReport
 from .models.source import ExtractedPackage, PreparedSource, SourceInventory
 from .prioritization import prioritize
+from .published import find_published, mark_published
 from .review import ReviewResult, review
 from .source_analysis import measure_coverage, prepare
 from .validation import merge_duplicates, validate
+
+
+_NOT_LOOKED_UP = "Published advisories could not be looked up, so a finding may already be public"
 
 
 @contextmanager
@@ -33,7 +39,7 @@ def open_package(
     """Download and unpack one version. Everything on disk is deleted on exit."""
     with (
         tempfile.TemporaryDirectory(prefix="echo-frontier-") as workspace,
-        client or RegistryClient() as registry,
+        nullcontext(client) if client else RegistryClient() as registry,
     ):
         artifact = adapter_for(ref.ecosystem, registry, limits).fetch(
             ref, Path(workspace) / "artifact"
@@ -61,9 +67,15 @@ def scan_package(
 ) -> ScanReport:
     """Scan a published version. `tell` receives a short line whenever there is progress."""
     started = datetime.now(UTC)
-    tell("Downloading the package")
-    loaded = load_source(ref, limits, client)
-    return _analyse(started, *loaded, llm, reviewer, limits, concurrency, tell=tell)
+    with nullcontext(client) if client else RegistryClient() as registry:
+        tell("Downloading the package")
+        loaded = load_source(ref, limits, registry)
+        tell("Looking up published advisories")
+        try:
+            published = find_published(ref, registry)
+        except FetchError:
+            published = None  # worth a warning, but not worth losing the scan
+    return _analyse(started, *loaded, published, llm, reviewer, limits, concurrency, tell=tell)
 
 
 def scan_demo() -> ScanReport:
@@ -76,7 +88,9 @@ def scan_demo() -> ScanReport:
         inventory = build_inventory(extracted, limits)
     source = prepare(inventory, limits)
     models = SampleFinder(), SampleReviewer()
-    return _analyse(started, artifact, inventory, source, *models, limits, synthetic=True)
+    return _analyse(
+        started, artifact, inventory, source, PUBLISHED, *models, limits, synthetic=True
+    )
 
 
 def _analyse(
@@ -84,6 +98,7 @@ def _analyse(
     artifact: DownloadedArtifact,
     inventory: SourceInventory,
     source: PreparedSource,
+    published: tuple[PublishedAdvisory, ...] | None,
     llm: LLMProvider,
     reviewer: LLMProvider | None,
     limits: Limits,
@@ -112,6 +127,8 @@ def _analyse(
             concurrency=concurrency,
             tell=_during("Challenging the claims", tell),
         )
+    ranked = prioritize(mark_published(reviewed.findings, published or ()))
+    unchecked = () if published is not None else (_NOT_LOOKED_UP,)
     return ScanReport(
         metadata=ScanMetadata(
             scan_id=f"{started:%Y%m%dT%H%M%SZ}-{uuid4().hex[:6]}",
@@ -121,12 +138,13 @@ def _analyse(
             finished_at=datetime.now(UTC),
             discovery_models=discovery.models,
             review_models=reviewed.models,
-            errors=discovery.errors + reviewed.errors,
+            errors=discovery.errors + reviewed.errors + unchecked,
         ),
         artifact=artifact,
         coverage=measure_coverage(source, discovery.analyzed_chunks),
-        findings=tuple(_with_advisory(finding, artifact.sha256) for finding in prioritize(reviewed.findings)),
+        findings=tuple(_with_advisory(finding, artifact.sha256) for finding in ranked),
         dismissed=discovery.dismissed,
+        published=published,
     )
 
 

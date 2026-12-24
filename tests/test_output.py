@@ -36,7 +36,7 @@ def test_no_text_is_lost_at_any_width(width, capsys):
         effective_controls_exist="no", impact_plausible="yes", suggested_severity="low",
         missing_evidence=(f"missing {LONG}",),
     )  # fmt: skip
-    _print_finding(1, finding.model_copy(update={"review": review}))
+    _print_finding(1, finding.model_copy(update={"review": review}), ())
     output = capsys.readouterr().out
     for text in (*texts.values(), *(t for (t,) in lists.values()), f"rationale {LONG}", f"missing {LONG}"):
         assert text in flat(output)

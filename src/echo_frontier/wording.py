@@ -13,6 +13,7 @@ from .models.finding import (
     ReviewerAssessment,
     ReviewVerdict,
 )
+from .models.published import PublishedAdvisory
 from .models.report import ScanReport
 from .models.source import ScanCoverage
 
@@ -67,6 +68,31 @@ def notes(finding: Finding) -> list[str]:
         label = "PRIVATE REVIEW REQUIRED" if flagged else f"On the watchlist after {change.stage}"
         lines.append(f"{label}: {change.reason}")
     return lines
+
+
+def published_summary(report: ScanReport) -> str:
+    if report.published is None:
+        return "Published advisories could not be looked up. Any finding may already be public."
+    count = len(report.published)
+    if not count:
+        return "No published advisory covers this version."
+    text = f"{count} published {'advisory covers' if count == 1 else 'advisories cover'} this version."
+    if maybe := sum(bool(f.maybe_published_as) for f in report.actionable + report.watchlist):
+        text += f" {maybe} finding{'' if maybe == 1 else 's'} may already be public."
+    return text
+
+
+def already_public(finding: Finding, published: Sequence[PublishedAdvisory] | None) -> str:
+    """The same type of problem is only a hint, so a person has to compare them."""
+    if published is None:
+        return "Not known. Published advisories could not be looked up."
+    if not finding.maybe_published_as:
+        return "No published advisory for this version describes this type of problem."
+    names = ", ".join(finding.maybe_published_as)
+    return (
+        f"Maybe. Same type of problem: {names}. Compare them. If this is a different problem, "
+        "treat it as unpublished and share it only privately."
+    )
 
 
 def quotes_summary(finding: Finding) -> str:

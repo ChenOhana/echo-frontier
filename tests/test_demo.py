@@ -60,7 +60,9 @@ def test_it_shows_every_section_of_the_researcher_report(result):
         "Checks the first model considered", "held back until there is more evidence",
         "Removed claims", "Seen, but not reported", "The cited line does not exist",
         "Problems during the scan", "Not analysed, although it may matter", "Left out on purpose",
-        "Deprecated or yanked", "Registry hash",
+        "Deprecated or yanked", "Registry hash", "Same type of problem: SYNTHETIC-1.",
+        "2 published advisories cover this version. 1 finding may already be public.",
+        "No published advisory for this version describes this type of problem.",
     ):  # fmt: skip
         assert part in page, part
     assert "Rejected by the reviewer" in page
