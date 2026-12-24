@@ -116,11 +116,11 @@ footer{padding:0 max(4vw,16px) 56px;color:var(--soft);font-size:14px}
 {
 // To update after a phase: change these values. Everything else follows from BUILT.
 const BUILT = 10; // phases 0 to BUILT-1 are built; phase BUILT is next
-const TESTS = 562;
+const TESTS = 581;
 const HEADLINE = ["The whole pipeline", "runs on real packages"];
 const LEAD = "Echo Frontier downloads an npm or PyPI package, asks an AI model to flag possible vulnerabilities, checks the evidence and ranks what is left for a human.";
 const PYTHON = "3.14";
-const UPDATED = "Updated 24 December 2026. All ten phases are done. The setup guide was followed from an empty folder, with a Claude subscription on Linux.";
+const UPDATED = "Updated 24 December 2026 for version 1.1.0. All ten phases are done. The setup guide was followed from an empty folder, with a Claude subscription on Linux.";
 
 const phases = [
  ["Architecture","Agree on the design before writing code.",["Assignment requirements","Component boundaries and data flow","Checks against the live registries","Implementation plan"],"the approved architecture and plan"],
@@ -128,7 +128,7 @@ const phases = [
  ["Fetch and extraction","Fetch the exact version and open it safely, without running any of it.",["npm and PyPI downloads","SHA-256 and registry hash checks","Protection against hostile archives","Size and file-count limits"],"inspecting real packages and refusing hostile archives"],
  ["Source preparation","Decide what the model reads, and record what it does not.",["Source file filtering","Secret redaction","Chunks with exact line numbers","Coverage added to the inspect command"],"inspecting a package without calling a model"],
  ["AI discovery","Ask for structured candidates, and treat package code as untrusted.",["Setup that asks for a Claude login or an API key","Discovery prompt and checked output","Tests that ask real models","Sample report with every kind of result"],"connecting a model and scanning a small package"],
- ["Evidence and review","Challenge every candidate before anyone relies on it.",["Quote and line checks against the real source","Rejection of invented references","Duplicate merging","Optional review by a different model"],"a demo that catches a fabricated reference and a false positive"],
+ ["Evidence and review","Challenge every candidate before anyone relies on it.",["Quote and line checks against the real source","Rejection of invented references","Duplicate merging","Review by a different model, which sees more than the cited files","Lookup of advisories that are already public"],"a demo that catches a fabricated reference and a false positive"],
  ["Scoring","Put the best-supported findings first.",["Severity, reachability and confidence scored separately","Priority ranking","Watchlist for weak but serious candidates","A written reason for every score"],"a demo with both queues and their reasons"],
  ["Advisories and reports","Explain the results without exposing the vulnerability.",["Customer advisory drafts","Researcher page and JSON data","Coverage and limitations","Confidentiality warnings"],"opening the generated report"],
  ["Full scan","Connect everything and handle failures clearly.",["Pipeline orchestrator","Live scan command","Handling of incomplete scans","End-to-end tests"],"scanning a real package with a live model"],

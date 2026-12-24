@@ -35,9 +35,19 @@ Claude Opus 5.6, 22 December 2026:
 | `held_out` | 7 of 7 |
 | `after_cutoff` | 10 of 14, compared with the advisories by hand |
 
+The reviewer, measured once on 24 December 2026 with Claude Sonnet 5.6. It got one claim for each of 28 known
+problems, and the same claim for the fixed version if the dangerous line was still there (16 versions):
+
+| Claims left in the main queue | v1.0.1, cited files only | v1.1.0, more of the package |
+|---|---|---|
+| Real problems | 22 of 28 | 27 of 28 |
+| Already fixed problems | 2 of 16 | 3 of 16 |
+
+Published advisories: for all 31 vulnerable versions, OSV has one of the expected type. For the other 11 it has none.
+
 ## Limits
 
 - `run.py` prints FOUND when the family matches. That is generous: for `after_cutoff` it says 12 of 14.
 - Most of these vulnerabilities are public, so the model may remember them.
 - Candidates in the other 11 versions are not counted as false alarms, because nobody has checked them.
-- The reviewer and the ranking are not measured here.
+- `run.py` does not measure the reviewer or the ranking. The reviewer was measured with a separate script.
