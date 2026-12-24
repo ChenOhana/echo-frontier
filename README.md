@@ -3,15 +3,19 @@
 A prototype that downloads one npm or PyPI package version, asks an AI model to flag candidate
 vulnerabilities, checks the evidence, and ranks the results for human review.
 
-Every finding is unverified. The tool never runs package code, and reports stay on your machine.
+Every finding is unverified. The tool never runs package code, and reports stay on your machine. Code goes
+only to the model you connect, and only the package name and version to the public OSV database.
 
 ## How it works
 
 1. **Fetch and extract:** download the exact version, check its hash and unpack it safely.
 2. **Discover:** an AI model reads the code and flags candidates.
 3. **Validate:** ordinary code checks that every quote is really in the package.
-4. **Review:** a different AI model tries to disprove each claim.
-5. **Rank and report:** ordinary code scores what is left and writes the reports.
+4. **Review:** a different AI model tries to disprove each claim. It sees the cited files and as much of the
+   other code as fits.
+5. **Compare:** ordinary code marks findings that may already be public, using the advisories in
+   [OSV](https://osv.dev).
+6. **Rank and report:** ordinary code scores what is left and writes the reports.
 
 For a visual overview, open `docs/build-overview.html` in a browser.
 
@@ -69,6 +73,8 @@ look at first. It is not a probability and not CVSS.
 
 - Confidence comes from checked quotes and structured answers, not from how sure the model says it is.
 - The reviewer can lower a score but not raise it. If the models disagree on severity, the lower counts.
+- "May already be public" means that an advisory for this version describes the same type of problem. It does not
+  change the rank, but such a finding is not flagged as a possible zero-day. A person has to compare the two.
 - Weak or doubted claims go to a watchlist. Claims with invented quotes, rejected claims and duplicates are
   removed, and the reason stays in the report.
 
