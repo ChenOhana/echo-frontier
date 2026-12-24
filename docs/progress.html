@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
 <title>Echo Frontier progress</title>
-<meta name="claude:search" content="Progress page for the Echo Frontier prototype, a tool that flags candidate vulnerabilities in npm and PyPI packages. A pipeline flow graph marks each stage as built, next or planned, followed by two decision flows and a card for each of the ten build phases. Light serif headings, soft sky colours and mint accents. A roadmap, status tracker or architecture diagram.">
+<meta name="claude:search" content="Progress page for the Echo Frontier prototype, a tool that flags candidate vulnerabilities in npm and PyPI packages. A pipeline flow graph shows each stage, followed by two decision flows and a card for each of the ten build phases. Light serif headings, soft sky colours and mint accents. A roadmap, status tracker or architecture diagram.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,300;1,6..72,300&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fcfcfa,#07191c);--ink:light-dark(#022227,#e9f2f0);--soft:light-dark(#4d6164,#9db3b3);--line:light-dark(#dfe5e3,#1f3a3d);--wire:light-dark(#a9b9b8,#4b6a6c);--panel:light-dark(#fffffff2,#0a2226f2);--card:light-dark(#fff,#0b2428);--mint:light-dark(#d9efea,#164a49);--mintink:light-dark(#1d5a55,#a5ddd4);--lilac:light-dark(#efedfb,#2c2b4d);--lilacink:light-dark(#5b5490,#c3bdf0);--coral:light-dark(#fdeee7,#44291f);--coralink:light-dark(#8f4a33,#f0b7a2);--sand:light-dark(#f8f1de,#3a321d);--sandink:light-dark(#6f5b2b,#e2cd96);--sky:light-dark(#bfd2f7,#0d2340);--dusk:light-dark(#e6dcf3,#292846);--glow:light-dark(#fbe0d6,#3b2c3a);--shade:light-dark(#0222271a,#0006)}
@@ -93,7 +93,7 @@ footer{padding:0 max(4vw,16px) 56px;color:var(--soft);font-size:14px}
 <figure>
 <svg id="wide" viewBox="-2 8 1184 446" role="img" aria-label="Flow graph of a scan. A package is fetched, extracted, prepared, sent to an AI model, validated, optionally reviewed by a different AI model, scored and reported to a security researcher."></svg>
 <svg id="tall" viewBox="0 0 370 1010" role="img" aria-label="The same scan flow drawn from top to bottom."></svg>
-<figcaption><span><i class="k1"></i>Built</span><span><i class="k2"></i>Next</span><span><i></i>Planned</span><span><i class="k3"></i>Uses an AI model. Ordinary code makes every other decision.</span></figcaption>
+<figcaption><span><i class="k1"></i>Built</span><span><i class="k3"></i>Uses an AI model. Ordinary code makes every other decision.</span></figcaption>
 </figure>
 </div></header>
 
@@ -107,7 +107,7 @@ footer{padding:0 max(4vw,16px) 56px;color:var(--soft);font-size:14px}
 </div></section>
 
 <section class="band" style="padding-top:0"><div class="in">
-<h2>Ten phases, approved one at a time</h2>
+<h2>Ten phases, all done</h2>
 <ol id="phases"></ol>
 </div></section>
 <footer><div class="in" id="updated"></div></footer>
@@ -115,15 +115,15 @@ footer{padding:0 max(4vw,16px) 56px;color:var(--soft);font-size:14px}
 <script>
 {
 // To update after a phase: change these values. Everything else follows from BUILT.
-const BUILT = 9; // phases 0 to BUILT-1 are built; phase BUILT is next
+const BUILT = 10; // phases 0 to BUILT-1 are built; phase BUILT is next
 const TESTS = 532;
 const HEADLINE = ["The whole pipeline", "runs on real packages"];
-const LEAD = "Echo Frontier downloads an npm or PyPI package, asks an AI model to flag possible vulnerabilities, checks the evidence and ranks what is left for a human. Next: a last check of the submission documents.";
+const LEAD = "Echo Frontier downloads an npm or PyPI package, asks an AI model to flag possible vulnerabilities, checks the evidence and ranks what is left for a human.";
 const PYTHON = "3.14";
-const UPDATED = "Updated 24 December 2026. The submission documents are written. A test from an empty folder is next.";
+const UPDATED = "Updated 24 December 2026. All ten phases are done. The setup guide was followed from an empty folder, with a Claude subscription on Linux.";
 
 const phases = [
- ["Architecture","Agree on the design before writing code.",["Assignment requirements","Component boundaries and data flow","Checks against the live registries","Implementation plan"],"the architecture and plan documents"],
+ ["Architecture","Agree on the design before writing code.",["Assignment requirements","Component boundaries and data flow","Checks against the live registries","Implementation plan"],"the approved architecture and plan"],
  ["Foundation","Define the data that every component shares.",["Models for packages, findings, scores and reports","Settings and scan limits","Command-line skeleton","uv and pip support"],"running the tests and the command-line help"],
  ["Fetch and extraction","Fetch the exact version and open it safely, without running any of it.",["npm and PyPI downloads","SHA-256 and registry hash checks","Protection against hostile archives","Size and file-count limits"],"inspecting real packages and refusing hostile archives"],
  ["Source preparation","Decide what the model reads, and record what it does not.",["Source file filtering","Secret redaction","Chunks with exact line numbers","Coverage added to the inspect command"],"inspecting a package without calling a model"],
